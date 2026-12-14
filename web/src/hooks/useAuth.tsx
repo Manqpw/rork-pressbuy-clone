@@ -55,6 +55,7 @@ let retryRefreshAfter = 0;
 export async function getAccessToken(rejected?: string): Promise<string | null> {
   if (typeof window === "undefined") return null;
   const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+  if (accessToken?.startsWith("local.") && accessToken !== rejected) return accessToken;
   const usable = accessToken && accessToken !== rejected && userFromToken(accessToken);
   const token = usable ? accessToken : await refreshToken();
   if (token && rejected && userFromToken(token)?.id !== userFromToken(rejected, true)?.id) return null;
@@ -104,6 +105,13 @@ async function requestRefresh(): Promise<string | null> {
 
 export function signOut(): void {
   const stored = localStorage.getItem(REFRESH_TOKEN_KEY);
+  if (stored?.startsWith("local.")) {
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+    localStorage.removeItem(CODE_VERIFIER_KEY);
+    showUser(null);
+    return;
+  }
   localStorage.removeItem(ACCESS_TOKEN_KEY);
   localStorage.removeItem(REFRESH_TOKEN_KEY);
   localStorage.removeItem(CODE_VERIFIER_KEY);
@@ -124,6 +132,7 @@ interface AuthContextType {
   isSigningIn: boolean;
   error: string | null;
   signIn: (provider: "google" | "apple") => Promise<void>;
+  signInLocally: (email?: string, name?: string) => Promise<void>;
   signOut: () => void;
   clearError: () => void;
   exchangeCode: (code: string) => Promise<void>;
@@ -144,9 +153,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
-        const current = accessToken ? userFromToken(accessToken) : null;
-        if (current) setUser(current);
-        else await refreshToken();
+        if (accessToken?.startsWith("local.")) {
+          try {
+            const payload = JSON.parse(atob(accessToken.slice("local.".length).replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string; email?: string; name?: string };
+            if (payload.sub) setUser({ id: payload.sub, email: payload.email ?? "", name: payload.name });
+          } catch {
+            setUser(null);
+          }
+        } else {
+          const current = accessToken ? userFromToken(accessToken) : null;
+          if (current) setUser(current);
+          else await refreshToken();
+        }
       } finally {
         setIsLoading(false);
       }
@@ -187,6 +205,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(ACCESS_TOKEN_KEY, data.access_token);
     localStorage.setItem(REFRESH_TOKEN_KEY, data.refresh_token);
     setUser(data.user);
+  }, []);
+
+  const signInLocally = useCallback(async (email = "guest@pressbuy.local", name = "PressBuy guest") => {
+    setIsSigningIn(true);
+    setError(null);
+    try {
+      const { BACKEND_URL } = await import("@/lib/backend");
+      const response = await fetch(`${BACKEND_URL}/v1/auth/local`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, name }),
+      });
+      if (!response.ok) {
+        setError("Local sign-in failed. Check that the PressBuy API is running.");
+        return;
+      }
+      const data = (await response.json()) as { access_token: string; user: User };
+      localStorage.setItem(ACCESS_TOKEN_KEY, data.access_token);
+      localStorage.setItem(REFRESH_TOKEN_KEY, data.access_token);
+      setUser(data.user);
+    } catch {
+      setError("Local sign-in failed. Check that the PressBuy API is running.");
+    } finally {
+      setIsSigningIn(false);
+    }
   }, []);
 
   const signIn = useCallback(
@@ -262,7 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isSigningIn, error, signIn, signOut, clearError, exchangeCode }}>
+    <AuthContext.Provider value={{ user, isLoading, isSigningIn, error, signIn, signInLocally, signOut, clearError, exchangeCode }}>
       {children}
     </AuthContext.Provider>
   );

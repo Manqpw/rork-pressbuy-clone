@@ -2,9 +2,14 @@ import { getAccessToken } from "@/hooks/useAuth";
 import type { ApiErrorBody, PayBuyerProfileRequest, PayOrderIntentRequest, PayStatusResponse, ShoppingProfile, ShoppingProfilePatch } from "./contracts";
 
 function resolveBackendUrl(): string {
+  const configured = import.meta.env.VITE_BACKEND_URL as string | undefined;
+  if (configured) return configured.replace(/\/+$/, "");
   if (typeof window !== "undefined") {
     const host = window.location.hostname;
-    if (host.endsWith(".rork.live") || host === "localhost" || host === "127.0.0.1") {
+    if (host === "localhost" || host === "127.0.0.1") {
+      return "http://127.0.0.1:43188";
+    }
+    if (host.endsWith(".rork.live")) {
       return "https://1wt54nvmaw3yekepo2753-backend.rork.live";
     }
   }

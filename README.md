@@ -1,16 +1,30 @@
-# PressBuy Clone
+# PressBuy
 
-PressBuy is a screen-to-checkout shopping project imported from [Manqpw/rork-pressbuy-clone](https://github.com/Manqpw/rork-pressbuy-clone) at commit `50402e2251150486d38716f402c8e4d7564d4fba`.
+PressBuy captures an item from a product link or screenshot, compares sellers by landed cost, and follows a dry-run order through confirmation, shipping, and delivery.
 
 It contains three apps:
 
 - **PressBuy** — iPhone app in [`ios/`](ios/), with a Live Activity and a Share Extension. Building it needs Xcode on macOS.
-- **PressBuy API** — Cloudflare Worker in [`backend/`](backend/). The checked-in worker entry currently answers `/ping` and returns `not_found` for every other path. Pricing, wallet, and provider modules live beside that entry and are covered by the backend tests.
-- **PressBuy Pay** — web app in [`web/`](web/) for card vaulting, delivery profiles, and spending caps.
+- **PressBuy API** — Cloudflare Worker and local server in [`backend/`](backend/).
+- **PressBuy** web client and **PressBuy Pay** in [`web/`](web/).
 
-## Run PressBuy Pay locally
+Dry-run checkout is the default. It never contacts a merchant. Provider options stay wired when their keys are absent and answer as labelled offline stand-ins. Adding a key makes that option live.
 
-Install [Bun](https://bun.sh), then:
+## Run locally
+
+Install [Bun](https://bun.sh).
+
+Start the API:
+
+```sh
+cd backend
+bun install
+bun run dev
+```
+
+The API listens on `http://127.0.0.1:43188` and stores local data under `backend/.data`.
+
+Start the web client:
 
 ```sh
 cd web
@@ -18,23 +32,23 @@ bun install
 bun run dev -- --host 127.0.0.1 --port 43187
 ```
 
-Open `http://127.0.0.1:43187`.
+Open `http://127.0.0.1:43187` and choose **Continue locally**. Orders, Bake-Off, Setup, and Pay all use the local API.
 
-On localhost, PressBuy Pay calls the hosted Rork backend at `https://1wt54nvmaw3yekepo2753-backend.rork.live`. Sign-in uses Rork Auth and needs `EXPO_PUBLIC_RORK_APP_KEY`. The Rork export leaves that key empty, so sign-in does not complete until the key is supplied. Card vaulting also needs `VITE_CROSSMINT_CLIENT_API_KEY`.
-
-## Run backend tests
+## Backend tests
 
 ```sh
 cd backend
-bun install
 bun test
 ```
 
-The imported suite currently reports 62 passing tests and 2 failures in `backend/test/pricing.spec.ts`:
+## Keys
 
-- `zero-FX card (spread 0) is the identity on foreign currency`
-- `async engine honours injected FX and tax providers`
+Copy [`backend/.env.example`](backend/.env.example) and fill in only the keys you have. A missing key does not stop startup.
+
+Vision uses `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and the Rork gateway variables. Visual search, catalog feeds, FX, tax, checkout, and deeplinks each have their own keys listed in that file. Crossmint checkout uses `CROSSMINT_API_KEY`. Card vaulting on Pay uses `VITE_CROSSMINT_CLIENT_API_KEY`.
+
+Apple and Google sign-in use Rork Auth when `EXPO_PUBLIC_RORK_APP_KEY` is set. Local sign-in is available on localhost without that key.
 
 ## iOS
 
-Open `ios/PressBuy.xcodeproj` in Xcode. Debug builds point at the hosted Rork backend and pay site. `ios/PressBuy/Config.swift` leaves `EXPO_PUBLIC_RORK_APP_KEY` empty, and toolkit calls need a Rork secret that is not part of this export.
+Open `ios/PressBuy.xcodeproj` in Xcode. Debug builds use the hosted Rork backend unless `PRESSBUY_LOCAL_API_URL` is set. `PRESSBUY_LOCAL_PAY_URL` overrides the pay site the same way.

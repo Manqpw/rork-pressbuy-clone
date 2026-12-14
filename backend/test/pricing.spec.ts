@@ -836,7 +836,13 @@ describe("price sources and FX", () => {
       makeCtx({ destMarket: "US", postalCode: "97205", fx, cardFxSpreadPpm: 0 }),
     );
     expect(landed.currency).toBe("USD");
-    expect(landed.goodsFobMinor).toBe(10_000);
+    // 127.00 GBP at 1.27 USD per GBP, with a zero spread, is 161.29 USD.
+    expect(landed.goodsFobMinor).toBe(16_129);
+    const withSpread = computeLandedCost(
+      offer,
+      makeCtx({ destMarket: "US", postalCode: "97205", fx, cardFxSpreadPpm: 20_000 }),
+    );
+    expect(withSpread.goodsFobMinor).toBe(16_452);
   });
 
   test("unknown offer currency raises instead of guessing", () => {
@@ -882,7 +888,7 @@ describe("price sources and FX", () => {
     expect(fxLanded.goodsFobMinor).toBe(100_000);
 
     const taxLanded = await engine.calculateLandedCost(
-      makeOffer({ originCountry: "US", currency: "AUD", priceStandardMinor: 10_000 }),
+      makeOffer({ originCountry: "US", currency: "USD", priceStandardMinor: 10_000 }),
       makeCtx({ destMarket: "US", postalCode: "94107" }),
     );
     expect(taxLanded.taxMinor).toBe(2_000); // injected 20% beats the built-in 8.625%

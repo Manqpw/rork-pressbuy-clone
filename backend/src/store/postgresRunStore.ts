@@ -644,6 +644,7 @@ export class PostgresRunStore implements RotationStore, WalletOrderStore, Paymen
       `INSERT INTO user_shopping_profiles (user_id) VALUES (($1::jsonb->>'userID'))
        ON CONFLICT (user_id) DO UPDATE SET
          country_code = CASE WHEN ($1::jsonb ? 'countryCode') THEN ($1::jsonb->>'countryCode') ELSE user_shopping_profiles.country_code END,
+         currency_code = CASE WHEN ($1::jsonb ? 'countryCode') THEN (CASE ($1::jsonb->>'countryCode') WHEN 'US' THEN 'USD' WHEN 'GB' THEN 'GBP' ELSE 'AUD' END) ELSE user_shopping_profiles.currency_code END,
          postal_code = CASE WHEN ($1::jsonb ? 'postalCode') THEN ($1::jsonb->>'postalCode') ELSE user_shopping_profiles.postal_code END,
          auto_buy_undo_max_minor = CASE WHEN ($1::jsonb ? 'autoBuyUndoMaxMinor') THEN (($1::jsonb->>'autoBuyUndoMaxMinor')::integer) ELSE user_shopping_profiles.auto_buy_undo_max_minor END,
          instant_confirm_max_minor = CASE WHEN ($1::jsonb ? 'instantConfirmMaxMinor') THEN (($1::jsonb->>'instantConfirmMaxMinor')::integer) ELSE user_shopping_profiles.instant_confirm_max_minor END,
@@ -834,6 +835,14 @@ export class PostgresRunStore implements RotationStore, WalletOrderStore, Paymen
     const rows = await this.#sql.query<Row>(`${RUN_SELECT} WHERE run_id = ($1::jsonb->>'runID')`, { runID });
     const row = rows[0];
     return row === undefined ? null : runFromRow(row);
+  }
+
+  async listRunsForReplay(limit = 20): Promise<CheckoutRunRecord[]> {
+    const rows = await this.#sql.query<Row>(
+      `${RUN_SELECT} ORDER BY created_at_ms DESC LIMIT (($1::jsonb->>'limit')::integer)`,
+      { limit },
+    );
+    return rows.map(runFromRow);
   }
 
   async listRuns(userID: string, limit = 100): Promise<CheckoutRunRecord[]> {

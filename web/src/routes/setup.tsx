@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/client";
+import { regionCurrency } from "@/lib/labels";
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -123,7 +124,7 @@ function SetupPage() {
           ))}
         </div>
         <Input className="mt-3" value={postalCode} onChange={(event) => setPostalCode(event.target.value)} aria-label="Postal or ZIP code" placeholder="Postal / ZIP code" />
-        {profile ? <p className="mt-2 text-xs text-muted-foreground">Prices are shown in {profile.currencyCode}. Changing region updates tax and duty rules for new captures.</p> : null}
+        <p className="mt-2 text-xs text-muted-foreground">New captures use {regionCurrency(countryCode).code}. Duty and tax follow this region.</p>
       </section>
 
       <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
@@ -145,8 +146,10 @@ function SetupPage() {
 
       <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Spending thresholds</p>
-        <label className="mt-3 block text-sm">Auto-buy undo maximum<Input className="mt-1" value={undo} onChange={(event) => setUndo(event.target.value)} /></label>
-        <label className="mt-3 block text-sm">Instant confirm maximum<Input className="mt-1" value={confirmMax} onChange={(event) => setConfirmMax(event.target.value)} /></label>
+        <label className="mt-3 block text-sm">Auto-buy undo maximum ({regionCurrency(countryCode).symbol})<Input className="mt-1" value={undo} onChange={(event) => setUndo(event.target.value)} inputMode="decimal" /></label>
+        <p className="mt-1 text-xs text-muted-foreground">At or below this amount, PressBuy starts the purchase and gives you a short undo window.</p>
+        <label className="mt-3 block text-sm">Instant confirm maximum ({regionCurrency(countryCode).symbol})<Input className="mt-1" value={confirmMax} onChange={(event) => setConfirmMax(event.target.value)} inputMode="decimal" /></label>
+        <p className="mt-1 text-xs text-muted-foreground">Above this amount, PressBuy asks again before spending.</p>
       </section>
 
       <div className="mt-4">

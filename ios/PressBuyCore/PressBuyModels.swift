@@ -387,6 +387,7 @@ public nonisolated struct OrderSummary: Codable, Hashable, Identifiable, Sendabl
     public let livePinningEnabled: Bool
     public let chainGeneration: Int
     public let chainWindowEndsAtEpochSec: Double?
+    public let undoDeadlineEpochSec: Double?
     public let dryRun: Bool
     public var id: String { runID }
 }

@@ -701,9 +701,8 @@ function SignedIn() {
           <div className="mt-8 space-y-5">
             {crossmintConfigured === false ? (
               <InlineNotice tone="warning">
-                Crossmint is not configured on the server yet. You can still read this page, but saving a
-                buyer profile, browser profile or order intent will not finish until the site owner
-                completes the Crossmint setup. Nothing will be charged.
+                Card vaulting needs a Crossmint key, so that step stays closed. Delivery profiles and
+                spending caps still save on your PressBuy profile. Nothing is charged.
               </InlineNotice>
             ) : null}
 

@@ -42,9 +42,16 @@ interface Summary {
   offlineCount: number;
 }
 
-function pct(ppm: number | null): string {
+function pct(ppm: number | null, live: boolean): string {
+  if (!live) return "Stand-in";
   if (ppm === null) return "No data yet";
   return `${(ppm / 10000).toFixed(1)}%`;
+}
+
+function moneyPerThousand(micro: number | null, live: boolean): string {
+  if (!live) return "Stand-in";
+  if (micro === null || micro === 0) return "Free";
+  return `$${(micro / 1_000_000).toFixed(2)}`;
 }
 
 function BakeoffPage() {
@@ -131,13 +138,14 @@ function BakeoffPage() {
                   </span>
                 </div>
                 <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Agreement</dt><dd>{pct(provider.matchRatePpm)}</dd></div>
-                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Speed (median)</dt><dd>{provider.medianLatencyMs === null ? "No data yet" : `${provider.medianLatencyMs} ms`}</dd></div>
-                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Cost per 1,000 lookups</dt><dd>{provider.costPer1kMicroUsd === null ? "No data yet" : provider.costPer1kMicroUsd}</dd></div>
-                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Failure rate</dt><dd>{pct(provider.failureRatePpm)}</dd></div>
-                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Landed-price accuracy</dt><dd>{pct(provider.priceAccuracyRatePpm)}</dd></div>
+                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Agreement</dt><dd>{pct(provider.matchRatePpm, provider.live)}</dd></div>
+                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Speed (median)</dt><dd>{provider.live ? (provider.medianLatencyMs === null ? "No data yet" : `${provider.medianLatencyMs} ms`) : "Stand-in"}</dd></div>
+                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Cost per 1,000 lookups</dt><dd>{moneyPerThousand(provider.costPer1kMicroUsd, provider.live)}</dd></div>
+                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Failure rate</dt><dd>{pct(provider.failureRatePpm, provider.live)}</dd></div>
+                  <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Landed-price accuracy</dt><dd>{pct(provider.priceAccuracyRatePpm, provider.live)}</dd></div>
                   <div><dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">List price</dt><dd>{provider.listPricePer1kDisplay || "—"}</dd></div>
                 </dl>
+                {!provider.live ? <p className="mt-3 text-xs text-muted-foreground">Offline stand-in. These rows are not a live score. Add the key to run the real provider.</p> : null}
                 {provider.missingEnv.length > 0 ? <p className="mt-3 text-xs text-warning">Needs: {provider.missingEnv.join(", ")}</p> : null}
               </article>
             );

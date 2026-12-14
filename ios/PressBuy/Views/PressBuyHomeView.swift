@@ -307,7 +307,11 @@ private struct LiveOrderCapsule: View {
     }
 
     private var countdownEnd: Date? {
-        guard let seconds = order.chainWindowEndsAtEpochSec else { return nil }
+        if order.phase == .undoWindow, let seconds = order.undoDeadlineEpochSec {
+            let end = Date(timeIntervalSince1970: seconds)
+            if end > Date() { return end }
+        }
+        guard order.phase == .purchased || order.phase == .shipped, let seconds = order.chainWindowEndsAtEpochSec else { return nil }
         let end = Date(timeIntervalSince1970: seconds)
         return end > Date() ? end : nil
     }

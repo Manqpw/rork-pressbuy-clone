@@ -12,32 +12,36 @@ const links = [
 export function AppChrome({ children }: { children: React.ReactNode }) {
   const { user, signOut } = useAuth();
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">PressBuy</p>
-          <p className="text-lg font-bold tracking-tight">Customs docket</p>
-        </div>
-        {user ? (
-          <div className="flex items-center gap-3">
-            <p className="max-w-[180px] truncate text-sm text-muted-foreground">{user.email}</p>
-            <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => signOut()}>
-              Sign out
-            </Button>
+    <div className="mx-auto w-full max-w-5xl px-4 pb-10 sm:px-6">
+      <header className="sticky top-0 z-20 -mx-4 border-b border-border/70 bg-background/95 px-4 py-4 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">PressBuy</p>
+            <p className="hidden text-lg font-bold tracking-tight sm:block">Customs docket</p>
           </div>
-        ) : null}
-      </header>
-      <nav aria-label="PressBuy" className="mt-5 flex flex-wrap gap-2">
+          {user ? (
+            <div className="flex items-center gap-3">
+              <p className="max-w-[180px] truncate text-sm text-muted-foreground">{user.email}</p>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => signOut()}>
+                Sign out
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        <nav aria-label="PressBuy" className="mt-3 flex gap-2 overflow-x-auto pb-1">
         {links.map((link) => (
           <Link
             key={link.to}
             to={link.to}
-            className="rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold [&.active]:bg-foreground [&.active]:text-background"
+            activeOptions={{ exact: link.to === "/" }}
+            activeProps={{ className: "rounded-full border border-foreground bg-foreground px-4 py-2 text-sm font-semibold text-background" }}
+            inactiveProps={{ className: "rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold" }}
           >
             {link.label}
           </Link>
         ))}
-      </nav>
+        </nav>
+      </header>
       <main className="mt-6">{children}</main>
       <footer className="mt-10 border-t border-dashed border-border pt-5 text-sm text-muted-foreground">
         <Link to="/terms" className="font-medium underline underline-offset-4">Terms</Link>

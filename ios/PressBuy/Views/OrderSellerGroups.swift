@@ -180,7 +180,7 @@ private struct SellerRow: View {
                                 .font(.subheadline)
                         }
                     }
-                    Text(offer.sellerTier)
+                    Text(pbSellerTier(offer.sellerTier))
                         .font(.caption)
                         .foregroundStyle(PB.secondary)
                     if !offer.estimatedDelivery.isEmpty {
@@ -210,7 +210,7 @@ private struct SellerRow: View {
             if !offer.quarantineReasons.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(offer.quarantineReasons, id: \.self) { reason in
-                        Label(reason, systemImage: "exclamationmark.shield")
+                        Label(pbQuarantineReason(reason), systemImage: "exclamationmark.shield")
                             .font(.caption)
                             .foregroundStyle(PB.caution)
                             .fixedSize(horizontal: false, vertical: true)
@@ -220,7 +220,7 @@ private struct SellerRow: View {
 
             if !offer.warnings.isEmpty {
                 ForEach(offer.warnings, id: \.self) { warning in
-                    Text(warning)
+                    Text(pbWarningText(warning))
                         .font(.caption)
                         .foregroundStyle(PB.caution)
                         .fixedSize(horizontal: false, vertical: true)

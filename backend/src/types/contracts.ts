@@ -423,6 +423,7 @@ export interface OrderSummary {
   livePinningEnabled: boolean;
   chainGeneration: number;
   chainWindowEndsAtEpochSec: number | null;
+  undoDeadlineEpochSec: number | null;
   dryRun: boolean;
 }
 

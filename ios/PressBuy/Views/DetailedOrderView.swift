@@ -23,6 +23,13 @@ struct DetailedOrderView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         hero(detail)
+                        if detail.phase == .scanning {
+                            Button("Finish pricing") {
+                                Task { await perform { try await OrchestratorClient.shared.resumePricing(runID: runID) } }
+                            }
+                            .buttonStyle(PBCapsuleButtonStyle(filled: PB.ink, foreground: .white))
+                            .disabled(isBusy)
+                        }
                         if let banner = detail.actionBanner, detail.phase == .needsAction {
                             actionBanner(detail, banner)
                         }
@@ -259,7 +266,7 @@ struct DetailedOrderView: View {
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(PB.ink)
                 }
-                Text("Price source: \(breakdown.priceSourceUsed) · Tax regime: \(breakdown.taxRegimeApplied)")
+                Text("Price source: \(breakdown.priceSourceUsed.replacingOccurrences(of: "_", with: " ")) · \(pbTaxRegime(breakdown.taxRegimeApplied))")
                     .font(.caption)
                     .foregroundStyle(PB.secondary)
                     .fixedSize(horizontal: false, vertical: true)

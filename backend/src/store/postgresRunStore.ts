@@ -869,6 +869,7 @@ export class PostgresRunStore implements RotationStore, WalletOrderStore, Paymen
       livePinningEnabled: r.livePinningEnabled,
       chainGeneration: r.chainGeneration,
       chainWindowEndsAtEpochSec: r.chainWindowEndsAtEpochSec,
+      undoDeadlineEpochSec: r.undoDeadlineEpochSec,
       dryRun: r.dryRun,
     }));
   }
@@ -1048,6 +1049,18 @@ export class PostgresRunStore implements RotationStore, WalletOrderStore, Paymen
     );
     const row = rows[0];
     return row === undefined ? null : runFromRow(row);
+  }
+
+  async listExpiredUndoWindows(nowEpochSec?: number, limit = 100): Promise<CheckoutRunRecord[]> {
+    const nowSec = nowEpochSec ?? Math.floor(this.#clock.nowMs() / 1000);
+    const rows = await this.#sql.query<Row>(
+      `${RUN_SELECT} WHERE phase = 'undoWindow'
+         AND undo_deadline_epoch_sec IS NOT NULL
+         AND undo_deadline_epoch_sec <= (($1::jsonb->>'nowSec')::bigint)
+       ORDER BY undo_deadline_epoch_sec ASC LIMIT (($1::jsonb->>'limit')::integer)`,
+      { nowSec, limit },
+    );
+    return rows.map(runFromRow);
   }
 
   async listExpiredAwaitingConfirm(nowEpochSec?: number, limit = 100): Promise<CheckoutRunRecord[]> {

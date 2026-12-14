@@ -115,6 +115,7 @@ export async function handleRequest(request: Request, env?: Record<string, strin
       const runID = decodeURIComponent(runMatch[1] ?? "");
       const action = runMatch[2] ?? "";
       if (action === "detail" && request.method === "GET") return json(withSigning(await orch.detail(userID, runID), runtime));
+      if (action === "resume" && request.method === "POST") return json(withSigning(await orch.resumePricing(userID, runID), runtime));
       if (action === "events" && request.method === "GET") {
         const detail = withSigning(await orch.detail(userID, runID), runtime);
         const stream = new ReadableStream({

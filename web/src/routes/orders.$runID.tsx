@@ -4,6 +4,7 @@ import { AppChrome, SignInPanel } from "@/components/AppChrome";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
 import { api, phaseLabel } from "@/lib/client";
+import { checkoutLabel, countdownLabel, priceSourceLabel, quarantineLabel, regimeLabel, sellerTierLabel, warningLabel } from "@/lib/labels";
 import { BACKEND_URL } from "@/lib/backend";
 import { getAccessToken } from "@/hooks/useAuth";
 
@@ -32,6 +33,7 @@ interface Offer {
 interface Detail {
   runID: string;
   phase: string;
+  contentState?: { undoDeadline?: number };
   productTitle: string;
   brandName: string;
   priceDisplay: string;
@@ -92,6 +94,12 @@ function OrderDetailPage() {
   const [quarantineOpen, setQuarantineOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -181,9 +189,15 @@ function OrderDetailPage() {
         {detail.orderConfirmationNumber ? <p className="mt-1 text-sm text-muted-foreground">Order {detail.orderConfirmationNumber}</p> : null}
         <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{detail.brandName}</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{detail.productTitle}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{detail.selectedVendorName || "Seller to be confirmed"}{detail.selectedVendorTierLabel ? ` · ${detail.selectedVendorTierLabel}` : ""}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{detail.selectedVendorName || "Seller to be confirmed"}{detail.selectedVendorTierLabel ? ` · ${sellerTierLabel(detail.selectedVendorTierLabel)}` : ""}</p>
         <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Landed total</p>
-        <p className="text-5xl font-bold tabular-nums sm:text-6xl">{detail.priceDisplay}</p>
+        <p className="text-5xl font-bold tabular-nums sm:text-6xl">{detail.priceDisplay || "Pricing…"}</p>
+        {detail.phase === "undoWindow" && countdownLabel(detail.contentState?.undoDeadline, now) ? (
+          <p className="mt-2 text-sm font-semibold tabular-nums text-primary">Undo closes in {countdownLabel(detail.contentState?.undoDeadline, now)}</p>
+        ) : null}
+        {detail.phase === "scanning" ? (
+          <Button type="button" className="mt-4 rounded-full" disabled={busy} onClick={() => void act(`/v1/runs/${runID}/resume`)}>Finish pricing</Button>
+        ) : null}
       </section>
 
       {detail.actionBanner && detail.phase === "needsAction" ? (
@@ -241,7 +255,7 @@ function OrderDetailPage() {
           {detail.trackingNumber ? <div><dt className="text-muted-foreground">Tracking</dt><dd>{detail.trackingNumber}</dd></div> : null}
           {detail.estimatedDelivery ? <div><dt className="text-muted-foreground">Estimated delivery</dt><dd>{detail.estimatedDelivery}</dd></div> : null}
         </dl>
-        <p className="mt-3 text-xs text-muted-foreground">Checkout: {detail.checkoutChannel.replaceAll("_", " ")}</p>
+        <p className="mt-3 text-xs text-muted-foreground">Checkout: {checkoutLabel(detail.checkoutChannel)}</p>
       </section>
 
       <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
@@ -257,8 +271,8 @@ function OrderDetailPage() {
             ).map(([label, value]) => (
               <div key={label} className="flex justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="tabular-nums">{value}</span></div>
             ))}
-            <p className="border-t border-dashed border-border pt-2 text-xs text-muted-foreground">Price source: {detail.landedBreakdown.priceSourceUsed} · Tax regime: {detail.landedBreakdown.taxRegimeApplied}</p>
-            {detail.landedBreakdown.warnings.map((warning) => <p key={warning} className="text-xs text-warning">{warning}</p>)}
+            <p className="border-t border-dashed border-border pt-2 text-xs text-muted-foreground">Price source: {priceSourceLabel(detail.landedBreakdown.priceSourceUsed)} · {regimeLabel(detail.landedBreakdown.taxRegimeApplied)}</p>
+            {detail.landedBreakdown.warnings.map((warning) => <p key={warning} className="text-xs text-warning">{warningLabel(warning)}</p>)}
           </div>
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">No breakdown is available for this order yet.</p>
@@ -328,9 +342,12 @@ function OrderDetailPage() {
         {detail.timeline.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No timeline events yet.</p> : null}
         <ol className="mt-3 space-y-3">
           {detail.timeline.map((event) => (
-            <li key={event.id}>
-              <p className="font-semibold">{event.title}</p>
-              <p className="text-sm text-muted-foreground">{event.detail}</p>
+            <li key={event.id} className="flex gap-3">
+              <span className={`mt-1 size-2.5 shrink-0 rounded-full ${event.state === "warning" ? "bg-warning" : event.state === "cancelled" ? "bg-muted-foreground" : event.state === "current" ? "bg-foreground" : "bg-success"}`} />
+              <span>
+                <span className="block font-semibold">{event.title}</span>
+                <span className="block text-sm text-muted-foreground">{event.detail}</span>
+              </span>
             </li>
           ))}
         </ol>
@@ -389,7 +406,7 @@ function OrderDetailPage() {
 
       <section className="mt-4 space-y-3">
         {detail.canConfirm ? (
-          <Button type="button" className="rounded-full bg-primary px-6 text-primary-foreground" disabled={busy} onClick={() => void act(`/v1/runs/${runID}/confirm`)}>
+          <Button type="button" className="h-12 w-full rounded-full bg-primary px-6 text-base text-primary-foreground sm:w-auto" disabled={busy} onClick={() => void act(`/v1/runs/${runID}/confirm`)}>
             Confirm buy · {detail.priceDisplay}
           </Button>
         ) : null}
@@ -436,12 +453,12 @@ function OfferCard({ offer, canSelect, busy, onSelect }: { offer: Offer; canSele
         </div>
         <div className="text-right">
           <p className={`font-bold tabular-nums ${offer.isSelected ? "text-primary" : ""}`}>{offer.landedTotalDisplay}</p>
-          <p className="text-xs text-muted-foreground">{offer.deltaBadge}</p>
+          <p className={`text-xs ${offer.deltaBadge.startsWith("-") ? "font-semibold text-success" : offer.deltaBadge === "Selected" ? "font-semibold text-primary" : "text-muted-foreground"}`}>{offer.deltaBadge}</p>
         </div>
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{offer.itemPriceDisplay} · Shipping {offer.shippingDisplay} · Tax & duty {offer.taxAndDutyDisplay}</p>
-      {offer.quarantineReasons.map((reason) => <p key={reason} className="text-xs text-warning">{reason}</p>)}
-      {offer.warnings.map((warning) => <p key={warning} className="text-xs text-warning">{warning}</p>)}
+      {offer.quarantineReasons.map((reason) => <p key={reason} className="text-xs text-warning">{quarantineLabel(reason)}</p>)}
+      {offer.warnings.map((warning) => <p key={warning} className="text-xs text-warning">{warningLabel(warning)}</p>)}
       <div className="mt-2 flex flex-wrap items-center gap-3">
         {offer.isSelected ? <span className="text-xs font-bold text-primary">Selected seller</span> : null}
         {!offer.isSelected && canSelect && offer.bucket !== "quarantined" ? (

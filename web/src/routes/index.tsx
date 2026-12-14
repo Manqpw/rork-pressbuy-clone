@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { api, isLivePhase, phaseLabel } from "@/lib/client";
+import { countdownLabel } from "@/lib/labels";
 import { ApiRequestError } from "@/lib/backend";
 
 export const Route = createFileRoute("/")({
@@ -21,6 +22,7 @@ interface OrderSummary {
   statusLine: string;
   dryRun: boolean;
   escalationKind: string | null;
+  undoDeadlineEpochSec: number | null;
 }
 
 function OrdersPage() {
@@ -33,6 +35,12 @@ function OrdersPage() {
   const [capturing, setCapturing] = useState(false);
   const [needsConsent, setNeedsConsent] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -100,8 +108,21 @@ function OrdersPage() {
     );
   }
 
-  const live = orders.filter((order) => isLivePhase(order.phase));
+  const live = orders
+    .filter((order) => isLivePhase(order.phase))
+    .sort((a, b) => phaseRank(a.phase) - phaseRank(b.phase));
   const past = orders.filter((order) => !isLivePhase(order.phase));
+
+  function startLink(event?: { preventDefault: () => void }) {
+    event?.preventDefault();
+    const value = link.trim();
+    if (!value.startsWith("https://")) {
+      setError("Paste a full https product link.");
+      return;
+    }
+    setLink("");
+    void capture({ sourceURL: value, ocrBlocks: [] });
+  }
 
   return (
     <AppChrome>
@@ -109,25 +130,12 @@ function OrdersPage() {
       <section className="mt-5 rounded-[22px] border border-border bg-card p-5">
         <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Capture an item</p>
         <p className="mt-1 font-semibold">Screenshot it, or paste a product link.</p>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-          <Input value={link} onChange={(event) => setLink(event.target.value)} placeholder="Paste a product link" aria-label="Product link" />
-          <Button
-            type="button"
-            className="rounded-full"
-            disabled={capturing || link.trim() === ""}
-            onClick={() => {
-              const value = link.trim();
-              if (!value.startsWith("https://")) {
-                setError("Paste a full https product link.");
-                return;
-              }
-              setLink("");
-              void capture({ sourceURL: value, ocrBlocks: [] });
-            }}
-          >
-            Start
+        <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={startLink}>
+          <Input value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://store.example/product" aria-label="Product link" />
+          <Button type="submit" className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90" disabled={capturing || link.trim() === ""}>
+            {capturing ? "Starting…" : "Start"}
           </Button>
-        </div>
+        </form>
         <label className="mt-3 inline-flex cursor-pointer rounded-full border border-border px-4 py-2 text-sm font-semibold">
           Choose a screenshot or photo
           <input
@@ -181,20 +189,27 @@ function OrdersPage() {
       {live.length > 0 ? (
         <section className="mt-6 space-y-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Live now</p>
-          {live.map((order) => (
-            <Link key={order.runID} to="/orders/$runID" params={{ runID: order.runID }} className="block rounded-full bg-foreground px-5 py-4 text-background">
-              <span className="flex flex-wrap items-center justify-between gap-3">
-                <span>
-                  <span className="block font-semibold">{order.title}</span>
-                  <span className="block text-sm opacity-75">{order.statusLine}</span>
+          {live.map((order) => {
+            const attention = order.phase === "needsAction" || order.phase === "undoWindow" || order.phase === "awaitingConfirm";
+            const remaining = order.phase === "undoWindow" ? countdownLabel(order.undoDeadlineEpochSec, now) : null;
+            return (
+              <Link key={order.runID} to="/orders/$runID" params={{ runID: order.runID }} className={`block rounded-[28px] px-5 py-4 text-background ${attention ? "bg-foreground ring-2 ring-primary" : "bg-foreground"}`}>
+                <span className="flex items-center gap-3">
+                  <Monogram title={order.title} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{order.title}</span>
+                    <span className="block truncate text-sm opacity-75">{order.statusLine || phaseLabel(order.phase, order.escalationKind)}</span>
+                    {remaining ? <span className="block text-xs tabular-nums opacity-90">Undo {remaining}</span> : null}
+                  </span>
+                  <span className="text-right">
+                    <span className="block font-semibold tabular-nums">{order.priceDisplay || (order.phase === "scanning" ? "Pricing…" : "—")}</span>
+                    <span className="block text-[10px] font-bold tracking-wide">{phaseLabel(order.phase, order.escalationKind).toUpperCase()}</span>
+                    {order.dryRun ? <span className="block text-[10px] font-bold tracking-wide opacity-70">DRY RUN</span> : null}
+                  </span>
                 </span>
-                <span className="text-right">
-                  <span className="block font-semibold tabular-nums">{order.priceDisplay}</span>
-                  {order.dryRun ? <span className="text-[10px] font-bold tracking-wide">DRY RUN</span> : null}
-                </span>
-              </span>
-            </Link>
-          ))}
+              </Link>
+            );
+          })}
         </section>
       ) : null}
 
@@ -203,13 +218,14 @@ function OrdersPage() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Past orders</p>
           {past.map((order) => (
             <Link key={order.runID} to="/orders/$runID" params={{ runID: order.runID }} className="block rounded-[22px] border border-border bg-card px-5 py-4">
-              <span className="flex flex-wrap items-center justify-between gap-3">
-                <span>
-                  <span className="block font-semibold">{order.title}</span>
-                  <span className="block text-sm text-muted-foreground">{order.statusLine}</span>
+              <span className="flex items-center gap-3">
+                <Monogram title={order.title} muted />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{order.title}</span>
+                  <span className="block truncate text-sm text-muted-foreground">{order.statusLine}</span>
                 </span>
                 <span className="text-right">
-                  <span className="block font-semibold tabular-nums">{order.priceDisplay}</span>
+                  <span className="block font-semibold tabular-nums">{order.priceDisplay || "—"}</span>
                   <span className="text-xs uppercase tracking-wide text-muted-foreground">{phaseLabel(order.phase, order.escalationKind)}</span>
                 </span>
               </span>
@@ -218,5 +234,20 @@ function OrdersPage() {
         </section>
       ) : null}
     </AppChrome>
+  );
+}
+
+function phaseRank(phase: string): number {
+  if (phase === "needsAction" || phase === "undoWindow" || phase === "awaitingConfirm") return 0;
+  if (phase === "scanning") return 1;
+  return 2;
+}
+
+function Monogram({ title, muted = false }: { title: string; muted?: boolean }) {
+  const letter = title.trim().charAt(0).toUpperCase() || "P";
+  return (
+    <span className={`flex size-11 shrink-0 items-center justify-center rounded-2xl text-base font-bold ${muted ? "bg-muted text-foreground" : "bg-white/15 text-background"}`}>
+      {letter}
+    </span>
   );
 }

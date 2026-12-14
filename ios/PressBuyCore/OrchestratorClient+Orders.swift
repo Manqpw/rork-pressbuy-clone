@@ -20,6 +20,10 @@ extension OrchestratorClient {
         return try await object(OrderDetailResponse.self, path: "/v1/runs/\(runID)/select-candidate", method: "POST", body: Body(candidateId: candidateID))
     }
 
+    public func resumePricing(runID: String) async throws -> OrderDetailResponse {
+        try await object(OrderDetailResponse.self, path: "/v1/runs/\(runID)/resume", method: "POST")
+    }
+
     public func confirmOrder(runID: String) async throws -> OrderDetailResponse {
         try await object(OrderDetailResponse.self, path: "/v1/runs/\(runID)/confirm", method: "POST")
     }

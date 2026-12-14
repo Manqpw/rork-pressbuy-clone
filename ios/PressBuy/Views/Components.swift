@@ -112,6 +112,51 @@ extension View {
     }
 }
 
+func pbSellerTier(_ raw: String) -> String {
+    switch raw {
+    case "authorized_domestic": return "Authorised domestic"
+    case "marketplace_3p": return "Marketplace seller"
+    case "cross_border_grey": return "Cross-border"
+    default: return raw.replacingOccurrences(of: "_", with: " ")
+    }
+}
+
+func pbQuarantineReason(_ raw: String) -> String {
+    switch raw {
+    case "BUNDLE_EXCLUDED": return "Bundle excluded"
+    case "PACK_COUNT_MISMATCH": return "Pack count does not match"
+    case "NON_NEW_CONDITION": return "Not sold as new"
+    case "VOLTAGE_MISMATCH": return "Mains voltage does not match your region"
+    case "RESTRICTED_CIRCULATION": return "Restricted-circulation barcode"
+    case "GTIN14_MISMATCH": return "Barcode does not match the item"
+    case "BASE_MPN_MISMATCH": return "Model number does not match"
+    default: return raw.replacingOccurrences(of: "_", with: " ").localizedLowercase.capitalized
+    }
+}
+
+func pbWarningText(_ raw: String) -> String {
+    if raw == "AU_3P_MARKETPLACE_SELLER" { return "Marketplace seller. Warranty and returns sit with that seller." }
+    if raw.hasPrefix("CROSS_BORDER_IMPORT") { return "Cross-border import. A domestic manufacturer warranty may not apply." }
+    if raw == "US_TAX_ESTIMATED" { return "Sales tax is a national estimate for this postcode." }
+    if raw == "VOLTAGE_MISMATCH" { return "Mains voltage does not match your region." }
+    return raw.replacingOccurrences(of: "_", with: " ")
+}
+
+func pbTaxRegime(_ raw: String) -> String {
+    switch raw {
+    case "AU_DOMESTIC_GST_INCLUDED": return "Australia, GST included"
+    case "AU_IMPORT_LVIG_LE_1000_FOB": return "Australian import, at or under A$1,000"
+    case "AU_IMPORT_N10_GT_1000_FOB": return "Australian import, over A$1,000"
+    case "UK_DOMESTIC_VAT_INCLUDED": return "United Kingdom, VAT included"
+    case "UK_IMPORT_POS_VAT_LE_135": return "UK import, at or under £135"
+    case "UK_IMPORT_DUTY_AND_VAT_GT_135": return "UK import, over £135"
+    default:
+        if raw.hasPrefix("US_IMPORT") { return "United States import, plus sales tax" }
+        if raw.hasPrefix("US_DOMESTIC") { return "United States sales tax" }
+        return raw.replacingOccurrences(of: "_", with: " ")
+    }
+}
+
 func pbErrorMessage(_ error: any Error) -> String {
     if let e = error as? OrchestratorError {
         switch e {

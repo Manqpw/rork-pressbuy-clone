@@ -82,8 +82,9 @@ export class Orchestrator {
 
   async tick(): Promise<void> {
     const now = this.nowSec();
-    const expired = await this.store.listExpiredAwaitingConfirm(now, 50);
-    for (const run of expired) {
+    const awaiting = await this.store.listExpiredAwaitingConfirm(now, 50);
+    const undo = await this.store.listExpiredUndoWindows(now, 50);
+    for (const run of [...awaiting, ...undo]) {
       await this.expireIfNeeded(run.userID, run.runID);
     }
   }
@@ -672,6 +673,28 @@ export class Orchestrator {
     if (run && run.phase !== "purchased" && run.phase !== "shipped" && run.phase !== "delivered") {
       await this.store.transitionToPurchased(userID, runID, { orderConfirmationNumber: `PB-${runID.slice(-6).toUpperCase()}` });
     }
+  }
+
+  async resumePricing(userID: string, runID: string): Promise<OrderDetailResponse> {
+    const run = await this.store.getRun(userID, runID);
+    if (run === null) throw new ApiError(404, "not_found", "That order was not found.");
+    if (run.phase !== "scanning") {
+      throw new ApiError(409, "not_scanning", "Pricing can be finished only while an order is still scanning.");
+    }
+    const profile = await this.store.getOrCreateProfile(userID);
+    await this.priceAndRoute(userID, runID, {
+      title: run.title,
+      brand: run.brandName === "PressBuy" ? null : run.brandName,
+      gtin14: run.gtin14,
+      baseMpn: run.baseMpn,
+      classification: "physical_or_out_of_app_service",
+      productImageURL: run.productImageURL,
+      canonicalCheckoutUrl: null,
+      sourcePriceMinor: null,
+      candidates: [],
+      tier: 1,
+    }, profile);
+    return this.detail(userID, runID);
   }
 
   async bakeoffSummary(stage: BakeoffStage): Promise<BakeoffSummaryResponse> {

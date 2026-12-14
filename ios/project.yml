@@ -1,0 +1,193 @@
+# PressBuy — XcodeGen project specification.
+#
+# REFERENCE ONLY: Rork's PressBuy.xcodeproj (synchronized folders, owned by
+# Rork) is the source of truth for the live build. This file faithfully
+# describes the same three shipping targets (PressBuy app,
+# PressBuyLiveActivity, PressBuyShareExtension) plus the PressBuyTests /
+# PressBuyUITests bundle targets, so the project can be read or regenerated
+# with XcodeGen without changing the Rork-owned project. Do not feed this
+# back over project.pbxproj.
+name: PressBuy
+
+options:
+  bundleIdPrefix: com.pressbuy
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+  targetNamePrefix: ""
+
+configs:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: "YES"
+    # Swift 6 strictness for concurrency checking; language mode stays 5.0
+    # to match the Rork-owned project.
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+
+targets:
+  PressBuy:
+    type: application
+    platform: iOS
+    sources:
+      - PressBuy
+      - PressBuyCore
+      - PressBuyShared
+    entitlements:
+      path: PressBuy/PressBuy.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.pressbuy.app.shared
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.pressbuy.app.shared"
+          - "$(AppIdentifierPrefix)$(CFBundleIdentifier)"
+        aps-environment: development
+    info:
+      path: PressBuy-Info.plist
+      properties:
+        UILaunchStoryboardName: ""
+        CFBundleURLTypes:
+          - CFBundleURLName: com.pressbuy.app.deeplink
+            CFBundleURLSchemes:
+              - pressbuy
+        NSSupportsLiveActivities: true
+        NSSupportsLiveActivitiesFrequentUpdates: true
+        UIBackgroundModes:
+          - remote-notification
+    dependencies:
+      - target: PressBuyLiveActivity
+        embed: true
+      - target: PressBuyShareExtension
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pressbuy.app
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        INFOPLIST_KEY_CFBundleDisplayName: PressBuy
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: "NO"
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        SWIFT_EMIT_LOC_STRINGS: "YES"
+      configs:
+        Debug:
+          SWIFT_EMIT_LOC_STRINGS: "YES"
+        Release:
+          SWIFT_EMIT_LOC_STRINGS: "YES"
+
+  PressBuyLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PressBuyLiveActivity
+      - PressBuyCore
+      - PressBuyShared
+    entitlements:
+      path: PressBuyLiveActivity/PressBuyLiveActivity.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.pressbuy.app.shared
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.pressbuy.app.shared"
+    info:
+      path: PressBuyLiveActivity/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pressbuy.app.pressbuyliveactivity
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SKIP_INSTALL: "YES"
+        INFOPLIST_KEY_CFBundleDisplayName: PressBuy
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+        SWIFT_EMIT_LOC_STRINGS: "YES"
+
+  PressBuyShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PressBuyShareExtension
+      - PressBuyCore
+    entitlements:
+      path: PressBuyShareExtension/PressBuyShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.pressbuy.app.shared
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)com.pressbuy.app.shared"
+    info:
+      path: PressBuyShareExtension/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pressbuy.app.pressbuyshareextension
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        SKIP_INSTALL: "YES"
+        INFOPLIST_KEY_CFBundleDisplayName: PressBuy
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+          - "@executable_path/../../Frameworks"
+        SWIFT_EMIT_LOC_STRINGS: "YES"
+
+  PressBuyTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - PressBuyTests
+    dependencies:
+      - target: PressBuy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pressbuy.app.tests
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/PressBuy.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/PressBuy"
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+
+  PressBuyUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - PressBuyUITests
+    dependencies:
+      - target: PressBuy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pressbuy.app.uitests
+        PRODUCT_NAME: "$(TARGET_NAME)"
+        TEST_TARGET_NAME: PressBuy
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_EMIT_LOC_STRINGS: "NO"
+
+schemes:
+  PressBuy:
+    build:
+      targets:
+        PressBuy: all
+        PressBuyLiveActivity: all
+        PressBuyShareExtension: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PressBuyTests
+    archive:
+      config: Release

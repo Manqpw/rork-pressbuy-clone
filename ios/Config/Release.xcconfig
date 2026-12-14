@@ -1,0 +1,11 @@
+// Release.xcconfig — see Base.xcconfig (Rork's project.pbxproj is the source
+// of truth; this file is a faithful reference only).
+
+#include "Base.xcconfig"
+
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+ENABLE_TESTABILITY = NO
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_COMPILATION_MODE = wholemodule
+ENABLE_NS_ASSERTIONS = NO
+VALIDATE_PRODUCT = YES

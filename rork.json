@@ -1,0 +1,27 @@
+{
+  "apps": [
+    {
+      "path": "ios",
+      "framework": "swift",
+      "settings": {
+        "swiftSibling": false,
+        "iosBundleId": "com.pressbuy.app"
+      },
+      "name": "PressBuy"
+    },
+    {
+      "path": "backend",
+      "framework": "web",
+      "settings": {
+        "kind": "server-only"
+      },
+      "name": "PressBuy API"
+    },
+    {
+      "path": "web",
+      "framework": "web",
+      "name": "PressBuy Pay"
+    }
+  ],
+  "$schema": "https://rork.com/schema/rork.json"
+}

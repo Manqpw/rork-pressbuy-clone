@@ -1,0 +1,29 @@
+// Base.xcconfig — shared build settings for every PressBuy target.
+//
+// REFERENCE ONLY: Rork's PressBuy.xcodeproj (with synchronized folders) is
+// the source of truth for the live build. This file, Debug.xcconfig,
+// Release.xcconfig and ../project.yml faithfully describe that project for
+// XcodeGen readers; editing them does not change the Rork-owned project.
+
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1,2
+
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+
+SWIFT_VERSION = 5.0
+SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor
+SWIFT_APPROACHABLE_CONCURRENCY = YES
+// Strict-concurrency checking at Swift 6 strictness while the targets stay
+// in Swift 5 language mode, matching project.pbxproj.
+SWIFT_STRICT_CONCURRENCY = complete
+SWIFT_EMIT_LOC_STRINGS = YES
+
+// PressBuy constants mirrored in PressBuyCore/PressBuyModels.swift.
+PRESSBUY_APP_GROUP_ID = group.com.pressbuy.app.shared
+PRESSBUY_URL_SCHEME = pressbuy
+PRESSBUY_WALLET_ORDER_TYPE_ID = order.com.pressbuy.purchase

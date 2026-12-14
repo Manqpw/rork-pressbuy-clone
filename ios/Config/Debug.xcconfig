@@ -1,0 +1,12 @@
+// Debug.xcconfig — see Base.xcconfig (Rork's project.pbxproj is the source
+// of truth; this file is a faithful reference only).
+
+#include "Base.xcconfig"
+
+DEBUG_INFORMATION_FORMAT = dwarf
+ENABLE_TESTABILITY = YES
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+GCC_OPTIMIZATION_LEVEL = 0
+ENABLE_NS_ASSERTIONS = YES
+SWIFT_EMIT_LOC_STRINGS = NO
+ONLY_ACTIVE_ARCH = YES

@@ -76,7 +76,16 @@ export class Orchestrator {
       await this.store.appendTimelineEvent(runID, { stepKey: "expired", title: "Hold expired", detail: "The confirm window ended at no cost.", state: "cancelled" });
     }
     if (run.phase === "undoWindow" && run.undoDeadlineEpochSec !== null && run.undoDeadlineEpochSec <= now) {
-      await this.completeCheckout(userID, runID, ["undoWindow"]);
+      if (run.dryRun) await this.completeCheckout(userID, runID, ["undoWindow"]);
+      else {
+        await this.store.transitionPhase({
+          userID,
+          runID,
+          fromPhases: ["undoWindow"],
+          toPhase: "awaitingConfirm",
+          patch: { undoDeadlineEpochSec: null, subtitle: "Confirm buy to continue. Live checkout is not connected yet." },
+        });
+      }
     }
   }
 
@@ -86,6 +95,18 @@ export class Orchestrator {
     const undo = await this.store.listExpiredUndoWindows(now, 50);
     for (const run of [...awaiting, ...undo]) {
       await this.expireIfNeeded(run.userID, run.runID);
+    }
+    const due = await this.store.listRunsDueForRotation(now, 20);
+    for (const state of due) {
+      const run = await this.store.getRunByID(state.runID);
+      if (run === null) continue;
+      await this.store.advanceRotation({
+        userID: run.userID,
+        runID: run.runID,
+        expectedGeneration: state.chainGeneration,
+        nextCycleStartedAtEpochSec: now,
+        nextChainWindowEndsAtEpochSec: now + CHAIN_WINDOW_SEC,
+      });
     }
   }
 
@@ -310,7 +331,7 @@ export class Orchestrator {
       market,
       postalCode: profile.postalCode,
     });
-    const offers = [...this.comparisonOffers(sku, profile), ...liveOffers];
+    const offers = liveOffers.length > 0 ? [...liveOffers] : this.comparisonOffers(sku, profile);
     const fx = await this.registry.fetchFx();
     const tax = market === "US" ? await this.registry.fetchUsTax(profile.postalCode, offers[0]?.priceStandardMinor ?? 10000) : null;
     const spread = profile.cardFxSpreadPpm;
@@ -395,18 +416,20 @@ export class Orchestrator {
         breakdownLines: JSON.parse(JSON.stringify(offer.breakdownLines)) as never,
       };
     });
+    const selectedWire = wire.find((offer) => offer.id === selectedId) ?? wire[0];
+    if (selectedWire) {
+      const minted = await this.registry.mintDeeplink(selectedWire.canonicalCheckoutUrl, market, selectedWire.affiliateOutboundUrl);
+      const row = stored.find((offer) => offer.offerID === `${runID}:${selectedWire.id}`);
+      if (row) row.affiliateOutboundUrl = minted;
+    }
     await this.store.replaceOffers(userID, runID, stored);
     await this.store.setVariationAxes(userID, runID, [
       { axisId: "size", label: "Size", options: ["S", "M", "L"], selectedOption: profile.defaultSizes["top"] ?? "M", sortOrder: 0 },
       { axisId: "colour", label: "Colour", options: ["Black", "White", "Natural"], selectedOption: "Black", sortOrder: 1 },
     ]);
-    const selected = wire.find((offer) => offer.id === selectedId) ?? wire[0];
+    const selected = selectedWire;
     const landedTotal = selected?.landedTotalMinor ?? 0;
     const breakdown = chosen?.landed ?? null;
-    const affiliate = selected
-      ? await this.registry.mintDeeplink(selected.canonicalCheckoutUrl, market, selected.affiliateOutboundUrl)
-      : null;
-    void affiliate;
     const priceDisplay = formatMinor(landedTotal, MARKET_CURRENCY[market] as CurrencyCode);
     const patch = {
       selectedOfferID: selectedId ? `${runID}:${selectedId}` : null,
@@ -449,14 +472,21 @@ export class Orchestrator {
       throw new ApiError(422, "digital_goods_not_supported", "PressBuy only buys physical goods and services used outside the app.");
     }
     const profile = await this.store.getOrCreateProfile(userID);
+    const capture = run.capture !== null && typeof run.capture === "object" && !Array.isArray(run.capture)
+      ? run.capture as Record<string, unknown>
+      : {};
+    const sourceURL = typeof capture["sourceURL"] === "string" ? capture["sourceURL"] : null;
+    const title = chosen.title ?? run.title;
+    const suffix = title.includes(" · ") ? title.split(" · ").pop()?.trim() ?? "" : "";
+    const gtin14 = /^\d{8,14}$/.test(suffix) ? suffix : run.gtin14;
     const resolved: ResolvedSku = {
-      title: chosen.title ?? run.title,
-      brand: run.brandName,
-      gtin14: run.gtin14,
+      title,
+      brand: run.brandName === "PressBuy" ? null : run.brandName,
+      gtin14,
       baseMpn: run.baseMpn,
       classification: "physical_or_out_of_app_service",
       productImageURL: run.productImageURL,
-      canonicalCheckoutUrl: null,
+      canonicalCheckoutUrl: sourceURL,
       sourcePriceMinor: null,
       candidates: [],
       tier: 3,
@@ -478,6 +508,9 @@ export class Orchestrator {
       const selected = offers.find((offer) => offer.offerID === patch.selectedOfferId);
       const run = await this.store.getRun(userID, runID);
       if (selected && run) {
+        if (selected.partitionBucket === "quarantined") {
+          throw new ApiError(409, "offer_quarantined", "That listing is excluded and cannot be selected.");
+        }
         const rewritten = offers.map((offer) => {
           const quarantined = offer.partitionBucket === "quarantined";
           const selectedHere = offer.offerID === selected.offerID;
@@ -495,19 +528,61 @@ export class Orchestrator {
           return { ...offer, isSelected: selectedHere, deltaBadge };
         });
         await this.store.replaceOffers(userID, runID, rewritten);
-        await this.store.transitionPhase({
-          userID,
-          runID,
-          fromPhases: [run.phase],
-          toPhase: run.phase,
-          patch: {
-            selectedOfferID: selected.offerID,
-            landedTotalMinor: selected.landedTotalMinor,
-            priceDisplay: selected.landedTotalDisplay,
-            subtitle: `${selected.vendorName} · landed total`,
-            estimatedDelivery: selected.estimatedDelivery,
+        const profile = await this.store.getOrCreateProfile(userID);
+        const sellerPatch = {
+          selectedOfferID: selected.offerID,
+          landedTotalMinor: selected.landedTotalMinor,
+          priceDisplay: selected.landedTotalDisplay,
+          subtitle: `${selected.vendorName} · landed total`,
+          estimatedDelivery: selected.estimatedDelivery,
+          currencyCode: selected.currencyCode ?? run.currencyCode,
+          landedBreakdown: {
+            currency: (selected.currencyCode ?? run.currencyCode ?? "AUD") as CurrencyCode,
+            priceSourceUsed: selected.priceSourceUsed as "standard",
+            goodsFobMinor: selected.itemFobMinor,
+            shippingMinor: selected.shippingMinor ?? 0,
+            insuranceMinor: 0,
+            customsDutyMinor: selected.customsDutyMinor ?? 0,
+            taxMinor: selected.taxGstVatMinor ?? 0,
+            taxIncludedInStickerMinor: 0,
+            govFeesMinor: selected.govFeesMinor ?? 0,
+            carrierFeeMinor: selected.carrierFeeMinor ?? 0,
+            landedTotalBeforeCarrierFeeMinor: selected.landedTotalMinor,
+            landedTotalEstimatedMinor: selected.landedTotalMinor,
+            unitLandedCostMinor: selected.unitLandedMinor,
+            packCount: 1,
+            taxRegimeApplied: selected.taxRegimeApplied,
+            warnings: [...(selected.warnings ?? [])],
+            lines: [],
           },
-        });
+        };
+        if (selected.landedTotalMinor > profile.instantConfirmMaxMinor && run.phase !== "needsAction") {
+          await this.store.transitionToNeedsAction(userID, runID, "spending_limit", {
+            ...sellerPatch,
+            subtitle: "This total is above your confirm limit.",
+            undoDeadlineEpochSec: null,
+          });
+        } else if (run.phase === "undoWindow" && selected.landedTotalMinor > profile.autoBuyUndoMaxMinor) {
+          await this.store.transitionPhase({
+            userID,
+            runID,
+            fromPhases: ["undoWindow"],
+            toPhase: "awaitingConfirm",
+            patch: {
+              ...sellerPatch,
+              undoDeadlineEpochSec: null,
+              awaitingConfirmDeadlineEpochSec: this.nowSec() + 90,
+            },
+          });
+        } else {
+          await this.store.transitionPhase({
+            userID,
+            runID,
+            fromPhases: [run.phase],
+            toPhase: run.phase,
+            patch: sellerPatch,
+          });
+        }
         await this.store.appendTimelineEvent(runID, {
           stepKey: "seller",
           title: "Seller updated",
@@ -522,16 +597,11 @@ export class Orchestrator {
   private async completeCheckout(userID: string, runID: string, from: readonly Phase[]): Promise<void> {
     const run = await this.store.getRun(userID, runID);
     if (run === null) return;
+    if (!run.dryRun) {
+      throw new ApiError(503, "live_checkout_not_connected", "Live checkout is not connected yet. Keep dry-run on until a checkout key is added. Nothing was charged.");
+    }
     const moved = await this.store.transitionToOrdering(userID, runID, {});
     if (moved === null && !from.includes(run.phase)) return;
-    if (!run.dryRun) {
-      const strategy = this.registry.checkoutProvider();
-      const offers = await this.store.listOffers(runID);
-      const selected = offers.find((offer) => offer.offerID === run.selectedOfferID) ?? offers[0];
-      if (selected) {
-        await strategy.describe({ merchantUrl: selected.canonicalCheckoutUrl, market: "AU" });
-      }
-    }
     await this.store.transitionToPurchased(userID, runID, {
       orderConfirmationNumber: `PB-${runID.slice(-6).toUpperCase()}`,
       chainWindowEndsAtEpochSec: this.nowSec() + CHAIN_WINDOW_SEC,

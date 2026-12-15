@@ -203,18 +203,17 @@ export async function handleRequest(request: Request, env?: Record<string, strin
       const kind = body.kind === "street" ? "street" : "locker";
       await runtime.store.getOrCreateProfile(userID);
       const id = `local_${kind}_${userID}`;
-      const profile = await runtime.store.setBuyerProfileID(userID, kind, id);
-      if (profile) {
-        await runtime.store.patchProfile(userID, {
-          shippingSummary: `${kind === "locker" ? "Locker" : "Street"} · ${body.postalCode ?? profile.postalCode}`,
-        });
-      }
+      await runtime.store.setBuyerProfileID(userID, kind, id);
+      const place = [body.fullName, body.addressLine1, body.city, body.region, body.postalCode].filter((part) => typeof part === "string" && part.trim() !== "").join(", ");
+      await runtime.store.patchProfile(userID, {
+        shippingSummary: `${kind === "locker" ? "Locker" : "Street"} · ${place || body.postalCode}`,
+        postalCode: body.postalCode,
+      });
       return json(await runtime.store.getOrCreateProfile(userID));
     }
     if (url.pathname === "/v1/pay/browser-profile" && request.method === "POST") {
       if (!runtime.env["CROSSMINT_API_KEY"]) {
-        await runtime.store.setBrowserProfileID(userID, `local_browser_${userID}`);
-        return json(await runtime.store.getOrCreateProfile(userID));
+        return json({ error: "Crossmint is not configured, so a browser profile cannot be created.", code: "crossmint_not_configured" }, 503);
       }
       await runtime.store.setBrowserProfileID(userID, `crossmint_browser_${userID}`);
       return json(await runtime.store.getOrCreateProfile(userID));
@@ -222,7 +221,10 @@ export async function handleRequest(request: Request, env?: Record<string, strin
     if (url.pathname === "/v1/pay/order-intents" && request.method === "POST") {
       const body = (await readJson(request)) as unknown as PayOrderIntentRequest;
       const kind = body.kind === "zero_fx" ? "zero_fx" : "domestic";
-      const profile = await runtime.store.setOrderIntentID(userID, kind, `local_intent_${kind}_${userID}`);
+      const intentId = typeof body.paymentMethodId === "string" && body.paymentMethodId.trim() !== ""
+        ? body.paymentMethodId.trim()
+        : `local_intent_${kind}_${userID}`;
+      const profile = await runtime.store.setOrderIntentID(userID, kind, intentId);
       if (body.cardBrand && body.cardLast4) {
         await runtime.store.patchProfile(userID, { maskedPaymentSummary: `${body.cardBrand} ••${body.cardLast4}` });
       }
@@ -247,8 +249,9 @@ async function handleWallet(
   const orderId = match[3] ? decodeURIComponent(match[3]) : null;
   if (request.method === "GET" && orderId === null) {
     const since = Number(url.searchParams.get("ordersModifiedSince") ?? "0");
-    const orders = await runtime.store.listWalletRegistrationsForDevice(deviceId, orderTypeId, Number.isFinite(since) ? since : 0);
-    return json({ orders });
+    const registrations = await runtime.store.listWalletRegistrationsForDevice(deviceId, orderTypeId, Number.isFinite(since) ? since : 0);
+    const serialNumbers = registrations.map((item) => item.orderIdentifier);
+    return json({ serialNumbers, lastUpdated: String(Number.isFinite(since) ? since : 0) });
   }
   if (orderId === null) return json({ error: "not_found", code: "not_found" }, 404);
   const order = await runtime.store.getWalletOrder(orderId);
@@ -287,9 +290,28 @@ async function handleWalletOrder(request: Request, runtime: Runtime, url: URL): 
     return json({ error: "unauthorized", code: "unauthorized" }, 401);
   }
   const run = await runtime.store.getRunByID(orderId);
-  return json({
-    orderId,
-    status: run?.phase ?? order.phase,
-    title: run?.title ?? "",
+  if (run === null) return json({ error: "not_found", code: "not_found" }, 404);
+  if (!runtime.signerConfigured()) {
+    return json({ error: "Wallet signing is not configured.", code: "wallet_signing_not_configured" }, 503);
+  }
+  const archive = await runtime.signer.buildSignedArchive({
+    runID: orderId,
+    webServiceURL: `${url.origin}/v1/wallet`,
+    authenticationToken: order.walletAuthToken,
+    status: run.phase,
+    merchantName: run.brandName,
+    title: run.title,
+    currencyCode: run.currencyCode ?? "AUD",
+    landedBreakdown: run.landedBreakdown,
+    landedTotalMinor: run.landedTotalMinor ?? undefined,
+    paymentSummary: run.paymentSummary ?? undefined,
+    shippingSummary: run.shippingSummary ?? undefined,
+    carrierName: run.carrierName,
+    trackingNumber: run.trackingNumber,
+    estimatedDelivery: run.estimatedDelivery,
+    orderConfirmationNumber: run.orderConfirmationNumber,
+  });
+  return new Response(archive, {
+    headers: { ...CORS_HEADERS, "Content-Type": "application/vnd.apple.order" },
   });
 }

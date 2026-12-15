@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { handleRequest } from "../src/app/routes";
+import { resetRuntimeForTests } from "../src/app/runtime";
+
+process.env["PRESSBUY_LOCAL_AUTH"] = "1";
+process.env["PRESSBUY_DATA_DIR"] = `/tmp/pressbuy-flow-${process.pid}`;
 
 async function call(path: string, init: RequestInit = {}, token?: string): Promise<Response> {
   const headers = new Headers(init.headers);
@@ -10,6 +14,8 @@ async function call(path: string, init: RequestInit = {}, token?: string): Promi
 
 describe("pressbuy flow", () => {
   test("local sign-in, capture, confirm, bake-off, and pay setup", async () => {
+    resetRuntimeForTests();
+    const runID = `run_flow_${crypto.randomUUID()}`;
     const login = await call("/v1/auth/local", { method: "POST", body: JSON.stringify({ email: "flow@pressbuy.local", name: "Flow" }) });
     expect(login.status).toBe(200);
     const session = (await login.json()) as { access_token: string };
@@ -36,7 +42,7 @@ describe("pressbuy flow", () => {
     const created = await call("/v1/captures", {
       method: "POST",
       body: JSON.stringify({
-        runID: "run_flow_1",
+        runID,
         triggerSource: "in_app",
         thumbnailFilename: "a.jpg",
         sourceURL: "https://example.com/products/wool-throw",
@@ -45,7 +51,7 @@ describe("pressbuy flow", () => {
     }, token);
     expect(created.status).toBe(202);
 
-    const detailResponse = await call("/v1/runs/run_flow_1/detail", {}, token);
+    const detailResponse = await call(`/v1/runs/${runID}/detail`, {}, token);
     expect(detailResponse.status).toBe(200);
     const detail = (await detailResponse.json()) as { phase: string; vendorComparisons: Array<{ id: string; bucket: string }>; canModifyOrSwitchVendor: boolean };
     expect(detail.vendorComparisons.length).toBeGreaterThan(0);
@@ -53,7 +59,7 @@ describe("pressbuy flow", () => {
 
     const other = detail.vendorComparisons.find((offer) => offer.bucket === "domestic_3p");
     if (other) {
-      const patched = await call("/v1/runs/run_flow_1/configuration", {
+      const patched = await call(`/v1/runs/${runID}/configuration`, {
         method: "PATCH",
         body: JSON.stringify({ selectedOfferId: other.id, variations: { size: "L" } }),
       }, token);
@@ -61,21 +67,21 @@ describe("pressbuy flow", () => {
     }
 
     if (detail.phase === "awaitingConfirm" || detail.phase === "undoWindow") {
-      const confirmed = await call("/v1/runs/run_flow_1/confirm", { method: "POST" }, token);
+      const confirmed = await call(`/v1/runs/${runID}/confirm`, { method: "POST" }, token);
       expect(confirmed.status).toBe(200);
       const purchased = (await confirmed.json()) as { phase: string };
       expect(purchased.phase).toBe("purchased");
     }
 
-    const locked = await call("/v1/runs/run_flow_1/configuration", {
+    const locked = await call(`/v1/runs/${runID}/configuration`, {
       method: "PATCH",
       body: JSON.stringify({ variations: { size: "S" } }),
     }, token);
     expect(locked.status).toBe(409);
 
-    const shipped = await call("/v1/runs/run_flow_1/simulate", { method: "POST", body: JSON.stringify({ event: "shipped" }) }, token);
+    const shipped = await call(`/v1/runs/${runID}/simulate`, { method: "POST", body: JSON.stringify({ event: "shipped" }) }, token);
     expect(shipped.status).toBe(200);
-    const delivered = await call("/v1/runs/run_flow_1/simulate", { method: "POST", body: JSON.stringify({ event: "delivered" }) }, token);
+    const delivered = await call(`/v1/runs/${runID}/simulate`, { method: "POST", body: JSON.stringify({ event: "delivered" }) }, token);
     expect(delivered.status).toBe(200);
     expect(((await delivered.json()) as { phase: string }).phase).toBe("delivered");
 

@@ -82,7 +82,7 @@ export async function getRuntime(envSource: Record<string, string | undefined> =
     const orchestrator = new Orchestrator(store, registry, clock, fetchFn);
     const signer = createWalletSignerFromEnv(env);
     const verifier = createJwtVerifier({ projectId: env["EXPO_PUBLIC_PROJECT_ID"] ?? "1wt54nvmaw3yekepo2753" });
-    const localAuth = env["PRESSBUY_LOCAL_AUTH"] !== "0";
+    const localAuth = env["PRESSBUY_LOCAL_AUTH"] === "1";
     const runtime: Runtime = {
       store,
       registry,

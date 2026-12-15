@@ -123,6 +123,7 @@ export class Orchestrator {
       sourceURL: body.sourceURL,
       imageBase64: body.imageBase64,
       ocrText,
+      ocrBlocks: body.ocrBlocks,
       gtins: body.gtins ?? [],
       hint: body.onDeviceHint,
       market: asMarket(profile.countryCode),
@@ -147,6 +148,7 @@ export class Orchestrator {
       sourceURL: body.sourceURL,
       imageBase64: body.imageBase64,
       ocrText,
+      ocrBlocks: body.ocrBlocks,
       gtins: body.gtins ?? [],
       hint: body.onDeviceHint,
       market: asMarket(profile.countryCode),
@@ -182,7 +184,10 @@ export class Orchestrator {
     await this.recordBakeoff(userID, runID, resolved, profile, body.imageBase64, ocrText);
 
     if (resolved.candidates.length > 1) {
-      await this.store.transitionToNeedsAction(userID, runID, "disambiguate", { subtitle: "Choose which item you meant." });
+      await this.store.transitionToNeedsAction(userID, runID, "disambiguate", {
+        title: `${resolved.candidates.length} items on screen`,
+        subtitle: "Choose which item you meant.",
+      });
       await this.store.appendTimelineEvent(runID, { stepKey: "disambiguate", title: "Pick the item", detail: "Several items were found.", state: "current" });
     } else {
       await this.priceAndRoute(userID, runID, resolved, profile);

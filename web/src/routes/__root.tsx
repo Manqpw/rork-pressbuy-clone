@@ -58,7 +58,7 @@ function RootError() {
       <div className="flex min-h-screen items-center justify-center bg-muted">
         <div className="px-6 text-center">
           <h1 className="mb-4 text-4xl font-bold">Something went wrong</h1>
-          <p className="mb-4 text-xl text-muted-foreground">This page could not be shown. Please try again.</p>
+          <p className="mb-4 text-muted-foreground">This page could not be shown. Please try again.</p>
           <div className="flex justify-center gap-4">
             <button
               type="button"

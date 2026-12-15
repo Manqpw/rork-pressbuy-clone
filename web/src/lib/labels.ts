@@ -84,6 +84,13 @@ export function countdownLabel(epochSec: number | null | undefined, nowMs: numbe
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+export function countryLabel(countryCode: string): string {
+  if (countryCode === "US") return "United States";
+  if (countryCode === "GB") return "United Kingdom";
+  if (countryCode === "AU") return "Australia";
+  return countryCode;
+}
+
 export function regionCurrency(countryCode: string): { code: string; symbol: string } {
   if (countryCode === "US") return { code: "USD", symbol: "$" };
   if (countryCode === "GB") return { code: "GBP", symbol: "£" };

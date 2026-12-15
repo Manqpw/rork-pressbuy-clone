@@ -65,28 +65,28 @@
 
 @layer base {
   :root {
-    --background: #f2eee5;
-    --foreground: #14120e;
-    --card: #fbf9f4;
-    --card-foreground: #14120e;
-    --popover: #fbf9f4;
-    --popover-foreground: #14120e;
-    --primary: #ff4b1f;
+    --background: #f3f0ea;
+    --foreground: #161513;
+    --card: #ffffff;
+    --card-foreground: #161513;
+    --popover: #ffffff;
+    --popover-foreground: #161513;
+    --primary: #ff4f1f;
     --primary-foreground: #ffffff;
-    --secondary: #ece7db;
-    --secondary-foreground: #14120e;
-    --muted: #ece7db;
-    --muted-foreground: #7a746a;
-    --accent: #ece7db;
-    --accent-foreground: #14120e;
-    --destructive: #b3261e;
+    --secondary: #eceae4;
+    --secondary-foreground: #161513;
+    --muted: #eceae4;
+    --muted-foreground: #8a857c;
+    --accent: #fff1ea;
+    --accent-foreground: #161513;
+    --destructive: #d23b2f;
     --destructive-foreground: #ffffff;
-    --border: #d9d3c7;
-    --input: #d9d3c7;
-    --ring: #14120e;
-    --success: #1f7a4d;
-    --warning: #b7791f;
-    --radius: 1.375rem;
+    --border: #e6e1d6;
+    --input: #e6e1d6;
+    --ring: #ff4f1f;
+    --success: #1f8a4c;
+    --warning: #c47b12;
+    --radius: 1.35rem;
   }
   * {
     @apply border-border;

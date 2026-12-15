@@ -166,8 +166,8 @@ function Header({ signedInEmail }: { signedInEmail?: string }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">PressBuy</p>
-        <p className="text-lg font-bold tracking-tight">Pay docket</p>
+        <p className="text-[15px] font-semibold tracking-tight">PressBuy</p>
+        <p className="text-[32px] font-bold leading-none tracking-tight">Pay</p>
       </div>
       {signedInEmail ? (
         <div className="flex items-center gap-3">
@@ -191,7 +191,7 @@ function SignedOut() {
   const { signIn, signInLocally, isSigningIn, error, clearError } = useAuth();
   const local = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto w-full max-w-[440px] px-4 py-8 sm:px-6 sm:py-12">
       <Header />
       <main className="mt-10">
         <h1 className="text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl">
@@ -209,7 +209,7 @@ function SignedOut() {
           {local ? (
             <Button
               type="button"
-              className="h-12 rounded-full bg-foreground px-6 text-base text-background hover:bg-foreground/90"
+              className="h-12 rounded-full bg-primary px-6 text-base text-primary-foreground hover:bg-primary/90"
               disabled={isSigningIn}
               onClick={() => {
                 clearError();
@@ -221,7 +221,7 @@ function SignedOut() {
           ) : null}
           <Button
             type="button"
-            className="h-12 rounded-full bg-foreground px-6 text-base text-background hover:bg-foreground/90"
+            className="h-12 rounded-full bg-primary px-6 text-base text-primary-foreground hover:bg-primary/90"
             disabled={isSigningIn}
             onClick={() => {
               clearError();
@@ -674,7 +674,7 @@ function SignedIn() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+    <div className="mx-auto w-full max-w-[440px] px-4 py-8 sm:px-6 sm:py-12">
       <Header signedInEmail={user?.email} />
       <main className="mt-8">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Connect your payment setup</h1>
@@ -844,7 +844,7 @@ function IndexPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6">
+      <div className="mx-auto w-full max-w-[440px] px-4 py-12 sm:px-6">
         <Header />
         <div className="mt-16 text-center" role="status">
           <Loader2 className="mx-auto size-6 animate-spin text-muted-foreground" />

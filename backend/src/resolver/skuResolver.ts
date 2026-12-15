@@ -1,4 +1,4 @@
-import type { DisambiguationCandidate, GoodsClassification, Market } from "../types/contracts";
+import type { DisambiguationCandidate, GoodsClassification, Market, OcrBlock } from "../types/contracts";
 import { normalizeGtin, normalizeMpn } from "../pricing/gtinAndMpnNormalizer";
 import { fnv1a } from "../providers/helpers";
 import type { ProviderRegistry } from "../providers/registry";
@@ -21,6 +21,7 @@ export interface ResolveInput {
   readonly sourceURL?: string;
   readonly imageBase64?: string;
   readonly ocrText: string;
+  readonly ocrBlocks?: readonly OcrBlock[];
   readonly gtins: readonly string[];
   readonly hint?: string;
   readonly market: Market;
@@ -44,16 +45,16 @@ function titleFromUrl(url: string): string {
   }
 }
 
-function candidate(index: number, title: string, classification: GoodsClassification): DisambiguationCandidate {
+function candidate(index: number, title: string, classification: GoodsClassification, box?: OcrBlock): DisambiguationCandidate {
   return {
     id: `cand-${index + 1}`,
     index,
     title,
     fromPriceDisplay: null,
-    x: 0.08,
-    y: 0.12 + index * 0.22,
-    width: 0.84,
-    height: 0.18,
+    x: box?.x ?? 0.08,
+    y: box?.y ?? 0.12 + index * 0.22,
+    width: box?.width ?? 0.4,
+    height: box?.height ?? 0.22,
     goodsClassification: classification,
   };
 }
@@ -141,13 +142,17 @@ export async function resolveSku(registry: ProviderRegistry, input: ResolveInput
     .map((line) => line.trim())
     .filter((line) => line.length > 2);
   const candidates: DisambiguationCandidate[] = [];
+  const blocks = input.ocrBlocks ?? [];
   if (input.gtins.length > 1) {
     input.gtins.forEach((gtin, index) => {
-      candidates.push(candidate(index, `${title} · ${gtin}`, classifyGoods(title)));
+      const block = blocks[index];
+      const line = (block?.text ?? lines[index] ?? title).split("\n")[0]?.replace(/\s+and choose$/i, "").trim() ?? "";
+      const label = line.length > 2 ? line : `${title.split("\n")[0]} · ${gtin}`;
+      candidates.push(candidate(index, label.slice(0, 80), classifyGoods(label), block));
     });
   } else if (input.imageBase64 && lines.length >= 2 && /\b(and|multi|choose)\b/i.test(input.ocrText)) {
     lines.slice(0, 4).forEach((line, index) => {
-      candidates.push(candidate(index, line, classifyGoods(line)));
+      candidates.push(candidate(index, line, classifyGoods(line), blocks[index]));
     });
   }
 

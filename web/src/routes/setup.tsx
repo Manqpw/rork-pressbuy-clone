@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { api } from "@/lib/client";
 import { regionCurrency } from "@/lib/labels";
+import { surface } from "@/components/press";
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -105,20 +106,19 @@ function SetupPage() {
     }
   }
 
-  if (isLoading) return <AppChrome><p role="status">Opening PressBuy…</p></AppChrome>;
-  if (!user) return <AppChrome><SignInPanel title="Setup" intro="Sign in to set region, spending limits, and consent." /></AppChrome>;
+  if (isLoading) return <AppChrome title="Setup"><p role="status">Opening PressBuy…</p></AppChrome>;
+  if (!user) return <AppChrome tabs={false}><SignInPanel title="Setup" intro="Sign in to set region, spending limits, and consent." /></AppChrome>;
 
   return (
-    <AppChrome>
-      <h1 className="text-3xl font-bold tracking-tight">Setup</h1>
-      {error ? <p className="mt-3 text-sm text-destructive" role="alert">{error}</p> : null}
-      {!profile && error ? <Button type="button" variant="outline" className="mt-3 rounded-full" onClick={() => void load()}>Try again</Button> : null}
+    <AppChrome title="Setup">
+      {error ? <p className="text-sm text-destructive" role="alert">{error}</p> : null}
+      {!profile && error ? <button type="button" className="mt-3 rounded-full bg-white px-4 py-2 text-sm font-semibold" onClick={() => void load()}>Try again</button> : null}
 
-      <section className="mt-5 rounded-[22px] border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Region</p>
+      <section id="region" className={`p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">REGION</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {[["AU", "Australia"], ["GB", "United Kingdom"], ["US", "United States"]].map(([code, label]) => (
-            <button key={code} type="button" className={`rounded-full px-4 py-2 text-sm font-semibold ${countryCode === code ? "bg-foreground text-background" : "border border-border"}`} onClick={() => setCountryCode(code ?? "AU")}>
+            <button key={code} type="button" className={`h-10 rounded-full px-4 text-sm font-semibold ${countryCode === code ? "bg-primary text-white" : "bg-[#f3f0ea]"}`} onClick={() => setCountryCode(code ?? "AU")}>
               {label}
             </button>
           ))}
@@ -127,8 +127,8 @@ function SetupPage() {
         <p className="mt-2 text-xs text-muted-foreground">New captures use {regionCurrency(countryCode).code}. Duty and tax follow this region.</p>
       </section>
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Card and delivery defaults</p>
+      <section className={`mt-3 p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">CARD AND DELIVERY</p>
         <Input className="mt-3" value={masked} onChange={(event) => setMasked(event.target.value)} aria-label="Masked card summary" />
         <Input className="mt-3" value={shipping} onChange={(event) => setShipping(event.target.value)} aria-label="Delivery summary" />
         {profile ? (
@@ -144,26 +144,24 @@ function SetupPage() {
         <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={dryRun} onChange={(event) => setDryRun(event.target.checked)} /> Dry-run checkout (simulated, no merchant contact)</label>
       </section>
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Spending thresholds</p>
+      <section id="thresholds" className={`mt-3 p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">SPENDING THRESHOLDS</p>
         <label className="mt-3 block text-sm">Auto-buy undo maximum ({regionCurrency(countryCode).symbol})<Input className="mt-1" value={undo} onChange={(event) => setUndo(event.target.value)} inputMode="decimal" /></label>
         <p className="mt-1 text-xs text-muted-foreground">At or below this amount, PressBuy starts the purchase and gives you a short undo window.</p>
         <label className="mt-3 block text-sm">Instant confirm maximum ({regionCurrency(countryCode).symbol})<Input className="mt-1" value={confirmMax} onChange={(event) => setConfirmMax(event.target.value)} inputMode="decimal" /></label>
         <p className="mt-1 text-xs text-muted-foreground">Above this amount, PressBuy asks again before spending.</p>
       </section>
 
-      <div className="mt-4">
-        <Button type="button" className="rounded-full" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save setup"}</Button>
-        {saved ? <p className="mt-2 text-sm text-success">{saved}</p> : null}
-      </div>
+      <button type="button" className="mt-3 h-12 w-full rounded-full bg-primary text-base font-semibold text-white disabled:opacity-60" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save setup"}</button>
+      {saved ? <p className="mt-2 text-sm text-success">{saved}</p> : null}
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Pay site</p>
-        <p className="mt-2 text-sm text-muted-foreground">Card numbers, delivery addresses and payment credentials are entered on PressBuy Pay.</p>
-        <Link to="/pay" className="mt-2 inline-block text-sm font-semibold underline underline-offset-4">Set up card and delivery on the pay site</Link>
-      </section>
+      <Link to="/pay" className={`mt-3 block p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">PAY</p>
+        <p className="mt-1 font-semibold">Card, delivery and spending caps</p>
+        <p className="mt-1 text-sm text-muted-foreground">Card numbers are entered only on PressBuy Pay.</p>
+      </Link>
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
+      <section className={`mt-3 p-4 ${surface}`}>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input
             type="checkbox"
@@ -181,32 +179,42 @@ function SetupPage() {
         </label>
       </section>
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Four ways to capture</p>
+      <section id="keys" className={`mt-3 p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">BAKE-OFF KEYS</p>
+        <p className="mt-2 text-sm text-muted-foreground">Live providers read API keys from the server environment. Until a key is set, that provider scores as an offline stand-in and is left out of the leader percentage.</p>
+      </section>
+
+      <section className={`mt-3 p-4 ${surface}`}>
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground">FOUR WAYS TO CAPTURE</p>
         <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
           <li>Action Button: press and hold while an item is on screen.</li>
           <li>Share Sheet: share a screenshot or product link, then choose PressBuy.</li>
           <li>Visual Intelligence: point the camera control at an item and choose PressBuy.</li>
-          <li>In Orders: choose a screenshot or photo, or paste a product link.</li>
+          <li>In Orders: tap +, then paste a link or choose a photo.</li>
         </ol>
       </section>
 
-      <section className="mt-4 rounded-[22px] border border-border bg-card p-5">
-        <Button type="button" variant="outline" className="rounded-full" onClick={() => signOut()}>Sign out</Button>
+      <section className={`mt-3 p-4 ${surface}`}>
+        <Button type="button" variant="outline" className="h-11 w-full rounded-full bg-white" onClick={() => signOut()}>Sign out</Button>
         {deleteOpen ? (
           <div className="mt-3">
             <p className="text-sm">This permanently deletes your orders, profile and payment setup. This cannot be undone.</p>
             <div className="mt-3 flex gap-2">
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => {
+              <Button type="button" variant="outline" className="rounded-full bg-white" onClick={() => {
                 void api("/v1/account", { method: "DELETE" }).then(() => signOut()).catch((err: unknown) => setError(err instanceof Error ? err.message : "Account could not be deleted."));
               }}>Delete account</Button>
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => setDeleteOpen(false)}>Keep my account</Button>
+              <Button type="button" variant="outline" className="rounded-full bg-white" onClick={() => setDeleteOpen(false)}>Keep my account</Button>
             </div>
           </div>
         ) : (
           <button type="button" className="mt-3 block text-sm font-semibold text-destructive" onClick={() => setDeleteOpen(true)}>Delete account</button>
         )}
       </section>
+      <p className="mt-4 text-center text-sm text-muted-foreground">
+        <Link to="/terms" className="font-medium underline underline-offset-4">Terms</Link>
+        {" · "}
+        <Link to="/privacy" className="font-medium underline underline-offset-4">Privacy</Link>
+      </p>
     </AppChrome>
   );
 }

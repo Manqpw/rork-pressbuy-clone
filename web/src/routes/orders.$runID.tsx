@@ -217,7 +217,7 @@ function OrderDetailPage() {
               <Thumb src={detail.productImageURL} title={detail.productTitle} className="size-[92px] rounded-2xl text-2xl" />
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold tracking-[0.12em] text-muted-foreground">{eyebrow(detail)}</p>
-                <h1 className="truncate text-[17px] font-bold leading-tight">{detail.productTitle}</h1>
+                <p className="truncate text-[17px] font-bold leading-tight">{detail.productTitle}</p>
                 <p className="truncate text-sm text-muted-foreground">
                   {detail.selectedVendorName || "Seller to be confirmed"}
                   {detail.selectedVendorTierLabel ? ` · ${sellerTierLabel(detail.selectedVendorTierLabel)}` : ""}

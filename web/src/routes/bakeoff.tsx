@@ -46,6 +46,12 @@ function score(ppm: number | null): string {
   return `${Math.round(ppm / 10000)}%`;
 }
 
+function lastCaptureTitle(title: string): string {
+  if (!/^Offline match for\s+/i.test(title)) return title;
+  const stripped = title.replace(/^Offline match for\s+/i, "");
+  return stripped.split(/\s+and\s+/i)[0] ?? stripped;
+}
+
 function shortName(name: string): string {
   const known: Record<string, string> = {
     "SearchApi.io Google Lens": "SearchApi Lens",
@@ -160,7 +166,7 @@ function BakeoffPage() {
               <div className={`mt-2 flex items-center gap-3 p-3 ${surface}`}>
                 <Thumb src={summary.lastCapture.productImageURL} title={summary.lastCapture.title} className="size-12 rounded-xl" />
                 <div className="min-w-0">
-                  <p className="truncate font-semibold">{summary.lastCapture.title.replace(/^Offline match for\s+/i, "").split(/\s+and\s+/i)[0]}</p>
+                  <p className="truncate font-semibold">{lastCaptureTitle(summary.lastCapture.title)}</p>
                   <p className="text-sm text-muted-foreground">
                     {summary.lastCapture.agreed} of {summary.lastCapture.total} {summary.liveCount === 0 ? "stand-ins agreed" : "agreed on the product"}
                   </p>

@@ -130,13 +130,18 @@ function OrdersPage() {
         }),
       });
       if (typeof body["imageBase64"] === "string") {
-        sessionStorage.setItem(shotKey(created.runID), `data:image/jpeg;base64,${body["imageBase64"]}`);
+        try {
+          sessionStorage.setItem(shotKey(created.runID), `data:image/jpeg;base64,${body["imageBase64"]}`);
+        } catch {
+          // The run is already saved. The which-one sheet can open without the screenshot.
+        }
       }
       setNeedsConsent(false);
       setPendingImage(null);
       setCaptureOpen(false);
       setPickHidden(null);
       if (created.candidates.length > 1) {
+        sessionStorage.removeItem("pressbuy:pick-hidden");
         await load();
         return;
       }
@@ -491,6 +496,7 @@ function actionBadge(order: OrderSummary): string {
 
 function displayTitle(order: OrderSummary): string {
   if (order.escalationKind === "disambiguate" && order.phase === "needsAction") return "Which item?";
+  if (!/^Offline match for\s+/i.test(order.title)) return order.title;
   const stripped = order.title.replace(/^Offline match for\s+/i, "");
   return stripped.split(/\s+and\s+/i)[0] ?? stripped;
 }

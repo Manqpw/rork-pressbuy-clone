@@ -2,6 +2,8 @@
 
 PressBuy captures an item from a product link or screenshot, compares sellers by landed cost, and follows a dry-run order through confirmation, shipping, and delivery.
 
+Imported from [Manqpw/rork-pressbuy-clone](https://github.com/Manqpw/rork-pressbuy-clone) at `50402e2251150486d38716f402c8e4d7564d4fba`. This repository keeps its own git history. The original export's worker only answered `/ping`, and PressBuy Pay called the hosted Rork backend. A local run now uses the API in `backend/` together with the web app. Apple and Google sign-in still need `EXPO_PUBLIC_RORK_APP_KEY`; localhost can continue without it.
+
 It contains three apps:
 
 - **PressBuy** — iPhone app in [`ios/`](ios/), with a Live Activity and a Share Extension. Building it needs Xcode on macOS.

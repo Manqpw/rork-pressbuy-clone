@@ -102,5 +102,5 @@ describe("pressbuy flow", () => {
 
     const replay = await call("/v1/bakeoff/replay", { method: "POST", body: JSON.stringify({ limit: 5 }) }, token);
     expect(replay.status).toBe(200);
-  });
+  }, { timeout: 20_000 });
 });

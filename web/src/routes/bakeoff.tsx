@@ -168,7 +168,7 @@ function BakeoffPage() {
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{lastCaptureTitle(summary.lastCapture.title)}</p>
                   <p className="text-sm text-muted-foreground">
-                    {summary.lastCapture.agreed} of {summary.lastCapture.total} {summary.liveCount === 0 ? "stand-ins agreed" : "agreed on the product"}
+                    {summary.lastCapture.agreed} of {summary.lastCapture.total} {summary.offlineCount === 0 ? "agreed on the product" : "agreed, including offline stand-ins"}
                   </p>
                 </div>
               </div>

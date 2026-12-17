@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AppChrome, SignInPanel } from "@/components/AppChrome";
 import { DeltaPill, PickCandidate, SectionLabel, Thumb, VendorMark, WhichOne, surface } from "@/components/press";
 import { useAuth, getAccessToken } from "@/hooks/useAuth";
-import { api, phaseLabel } from "@/lib/client";
+import { api, money, phaseLabel } from "@/lib/client";
 import { checkoutLabel, countdownLabel, priceSourceLabel, quarantineLabel, regimeLabel, sellerTierLabel, warningLabel, regionCurrency } from "@/lib/labels";
 import { BACKEND_URL } from "@/lib/backend";
 
@@ -68,6 +68,13 @@ interface Detail {
     taxRegimeApplied: string;
     warnings: string[];
     lines: Array<{ key: string; label: string; display: string }>;
+    goodsFobMinor?: number;
+    shippingMinor?: number;
+    insuranceMinor?: number;
+    customsDutyMinor?: number;
+    taxMinor?: number;
+    govFeesMinor?: number;
+    carrierFeeMinor?: number;
   } | null;
   sealedSessionURL: string | null;
 }
@@ -259,7 +266,7 @@ function OrderDetailPage() {
               <SectionLabel>LANDED-COST BREAKDOWN</SectionLabel>
               {detail.landedBreakdown ? (
                 <div className="mt-2 space-y-2.5 text-[15px]">
-                  {(detail.landedBreakdown.lines.length > 0 ? detail.landedBreakdown.lines : []).map((line) => (
+                  {breakdownLines(detail.landedBreakdown).map((line) => (
                     <Dotted key={line.key} label={line.label} value={line.display} />
                   ))}
                   {detail.estimatedDelivery ? <Dotted label="Arrives" value={detail.estimatedDelivery} /> : null}
@@ -451,6 +458,22 @@ function BackHeader() {
   );
 }
 
+function breakdownLines(breakdown: NonNullable<Detail["landedBreakdown"]>): Array<{ key: string; label: string; display: string }> {
+  if (breakdown.lines.length > 0) return breakdown.lines;
+  const rows: Array<[string, string, number | undefined]> = [
+    ["goods", "Goods", breakdown.goodsFobMinor],
+    ["shipping", "Shipping", breakdown.shippingMinor],
+    ["insurance", "Insurance", breakdown.insuranceMinor],
+    ["duty", "Duty", breakdown.customsDutyMinor],
+    ["tax", "Tax", breakdown.taxMinor],
+    ["fees", "Border fees", breakdown.govFeesMinor],
+    ["carrier", "Carrier fee", breakdown.carrierFeeMinor],
+  ];
+  return rows
+    .filter((row): row is [string, string, number] => typeof row[2] === "number")
+    .map(([key, label, amount]) => ({ key, label, display: money(amount, breakdown.currency) }));
+}
+
 function Dotted({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline gap-2">
@@ -463,13 +486,14 @@ function Dotted({ label, value }: { label: string; value: string }) {
 
 function OfferRow({ offer, canSelect, busy, onSelect }: { offer: Offer; canSelect: boolean; busy: boolean; onSelect: () => void }) {
   const storeUrl = offer.affiliateOutboundUrl || offer.canonicalCheckoutUrl;
-  const subtitle = !offer.inStock
+  const note = !offer.inStock
     ? "Out of stock"
     : offer.warnings[0]
       ? warningLabel(offer.warnings[0])
       : offer.quarantineReasons[0]
         ? quarantineLabel(offer.quarantineReasons[0])
         : offer.estimatedDelivery;
+  const amounts = [offer.itemPriceDisplay, offer.shippingDisplay ? `Ship ${offer.shippingDisplay}` : "", offer.taxAndDutyDisplay ? `Tax ${offer.taxAndDutyDisplay}` : ""].filter(Boolean).join(" · ");
   const selectable = canSelect && !offer.isSelected && offer.bucket !== "quarantined";
   return (
     <li className={`flex items-center gap-3 px-3 py-2.5 ${offer.isSelected ? "rounded-2xl bg-[#fff1ea]" : ""}`}>
@@ -477,7 +501,8 @@ function OfferRow({ offer, canSelect, busy, onSelect }: { offer: Offer; canSelec
         <VendorMark name={offer.vendorName} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{offer.vendorName}</span>
-          {subtitle ? <span className="block truncate text-xs text-muted-foreground">{subtitle}</span> : null}
+          {note ? <span className="block truncate text-xs text-muted-foreground">{note}</span> : null}
+          {amounts ? <span className="block truncate text-xs text-muted-foreground">{amounts}</span> : null}
         </span>
         <span className="shrink-0 text-right font-semibold tabular-nums">{offer.landedTotalDisplay}</span>
       </button>

@@ -144,15 +144,23 @@ export async function resolveSku(registry: ProviderRegistry, input: ResolveInput
   const candidates: DisambiguationCandidate[] = [];
   const blocks = input.ocrBlocks ?? [];
   if (input.gtins.length > 1) {
+    const headline = (title.split("\n")[0] ?? title).trim().slice(0, 48) || "Item";
     input.gtins.forEach((gtin, index) => {
-      const block = blocks[index];
-      const line = (block?.text ?? lines[index] ?? title).split("\n")[0]?.replace(/\s+and choose$/i, "").trim() ?? "";
-      const label = line.length > 2 ? line : `${title.split("\n")[0]} · ${gtin}`;
-      candidates.push(candidate(index, label.slice(0, 80), classifyGoods(label), block));
+      const normalized = normalizeGtin(gtin)?.gtin14 ?? gtin.trim();
+      const digits = normalized.replace(/\D/g, "");
+      const block = digits.length >= 8
+        ? blocks.find((item) => item.text.replace(/\D/g, "").includes(digits))
+        : undefined;
+      const label = `${headline} · ${normalized}`.slice(0, 80);
+      candidates.push(candidate(index, label, classifyGoods(headline), block));
     });
   } else if (input.imageBase64 && lines.length >= 2 && /\b(and|multi|choose)\b/i.test(input.ocrText)) {
     lines.slice(0, 4).forEach((line, index) => {
-      candidates.push(candidate(index, line, classifyGoods(line), blocks[index]));
+      const block = blocks.find((item) => {
+        const text = item.text.trim();
+        return text === line || text.startsWith(line) || line.startsWith(text);
+      });
+      candidates.push(candidate(index, line, classifyGoods(line), block));
     });
   }
 

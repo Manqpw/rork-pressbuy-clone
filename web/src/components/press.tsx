@@ -99,7 +99,7 @@ export function WhichOne({
       </p>
       <div className="relative mt-4 overflow-hidden rounded-[20px] bg-[#d9d3c7]">
         {imageSrc ? (
-          <img src={imageSrc} alt="The screenshot PressBuy scanned" className="aspect-[16/10] w-full object-cover" />
+          <img src={imageSrc} alt="The screenshot PressBuy scanned" className="block h-auto w-full" />
         ) : (
           <div className="aspect-[16/10] w-full bg-[radial-gradient(circle_at_30%_40%,#f7f1e6,transparent_55%),linear-gradient(160deg,#cfc6b8,#b7aea0)]" />
         )}

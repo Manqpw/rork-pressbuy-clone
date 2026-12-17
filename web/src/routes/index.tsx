@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronRight, CreditCard, Globe, Package, Plus, Share, Truck, Zap } from "lucide-react";
 import { AppChrome, SignInPanel } from "@/components/AppChrome";
@@ -58,6 +58,9 @@ function OrdersPage() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [needsConsent, setNeedsConsent] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [pendingMime, setPendingMime] = useState("image/jpeg");
+  const loadGen = useRef(0);
+  const holdPick = useRef<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [pick, setPick] = useState<{ runID: string; candidates: PickCandidate[] } | null>(null);
   const [pickHidden, setPickHidden] = useState<string | null>(() => {
@@ -74,17 +77,20 @@ function OrdersPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const gen = ++loadGen.current;
+    let ordersOk = false;
     try {
-      const [data, nextProfile] = await Promise.all([
-        api<{ orders: OrderSummary[] }>("/v1/runs"),
-        api<Profile>("/v1/profile"),
-      ]);
+      const data = await api<{ orders: OrderSummary[] }>("/v1/runs");
+      if (gen !== loadGen.current) return;
       setOrders(data.orders);
-      setProfile(nextProfile);
+      ordersOk = true;
       setError(null);
       const target = data.orders.find((order) => order.phase === "needsAction" && order.escalationKind === "disambiguate");
-      if (target && target.runID !== pickHidden) {
+      if (holdPick.current) {
+        if (target?.runID === holdPick.current) holdPick.current = null;
+      } else if (target && target.runID !== pickHidden) {
         const detail = await api<{ candidates: PickCandidate[] }>(`/v1/runs/${target.runID}/detail`);
+        if (gen !== loadGen.current) return;
         if (detail.candidates.length > 1) {
           setPick({ runID: target.runID, candidates: detail.candidates });
           setSelectedId((current) => current && detail.candidates.some((item) => item.id === current) ? current : detail.candidates[0]?.id ?? null);
@@ -95,9 +101,20 @@ function OrdersPage() {
         setPick(null);
       }
     } catch (err) {
+      if (gen !== loadGen.current) return;
       setError(err instanceof Error ? err.message : "Orders could not be loaded.");
+    }
+    try {
+      const nextProfile = await api<Profile>("/v1/profile");
+      if (gen !== loadGen.current) return;
+      setProfile(nextProfile);
+    } catch (err) {
+      if (gen !== loadGen.current) return;
+      const message = err instanceof Error ? err.message : "Your defaults could not be loaded.";
+      if (!ordersOk) setError(message);
+      else setError(message);
     } finally {
-      setLoadingOrders(false);
+      if (gen === loadGen.current) setLoadingOrders(false);
     }
   }, [pickHidden]);
 
@@ -115,7 +132,7 @@ function OrdersPage() {
     };
   }, [captureOpen, pick, pickHidden]);
 
-  async function capture(body: Record<string, unknown>) {
+  async function capture(body: Record<string, unknown>, imageMime = "image/jpeg") {
     setCapturing(true);
     setError(null);
     const runID = `run_${crypto.randomUUID()}`;
@@ -130,8 +147,9 @@ function OrdersPage() {
         }),
       });
       if (typeof body["imageBase64"] === "string") {
+        const mime = /^image\/[a-z0-9.+-]+$/i.test(imageMime) ? imageMime : "image/jpeg";
         try {
-          sessionStorage.setItem(shotKey(created.runID), `data:image/jpeg;base64,${body["imageBase64"]}`);
+          sessionStorage.setItem(shotKey(created.runID), `data:${mime};base64,${body["imageBase64"]}`);
         } catch {
           // The run is already saved. The which-one sheet can open without the screenshot.
         }
@@ -142,14 +160,23 @@ function OrdersPage() {
       setPickHidden(null);
       if (created.candidates.length > 1) {
         sessionStorage.removeItem("pressbuy:pick-hidden");
+        holdPick.current = created.runID;
+        const choice = created.candidates.find((item) => item.goodsClassification !== "digital_in_app_content") ?? created.candidates[0];
+        setPick({ runID: created.runID, candidates: created.candidates });
+        setSelectedId(choice?.id ?? null);
         await load();
+        setPick({ runID: created.runID, candidates: created.candidates });
+        setSelectedId(choice?.id ?? null);
         return;
       }
       await navigate({ to: "/orders/$runID", params: { runID: created.runID } });
     } catch (err) {
       if (err instanceof ApiRequestError && err.code === "consent_required") {
         setNeedsConsent(true);
-        if (typeof body["imageBase64"] === "string") setPendingImage(body["imageBase64"]);
+        if (typeof body["imageBase64"] === "string") {
+          setPendingImage(body["imageBase64"]);
+          setPendingMime(imageMime);
+        }
       } else {
         setError(err instanceof Error ? err.message : "Capture failed.");
       }
@@ -160,7 +187,7 @@ function OrdersPage() {
 
   async function allowConsent() {
     await api("/v1/profile", { method: "PUT", body: JSON.stringify({ aiConsent: true }) });
-    if (pendingImage) await capture({ imageBase64: pendingImage });
+    if (pendingImage) await capture({ imageBase64: pendingImage }, pendingMime);
     else setNeedsConsent(false);
   }
 
@@ -180,7 +207,7 @@ function OrdersPage() {
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       const base64 = result.includes(",") ? result.slice(result.indexOf(",") + 1) : result;
-      void capture({ imageBase64: base64, ocrBlocks: [{ text: file.name, x: 0.08, y: 0.12, width: 0.84, height: 0.7 }] });
+      void capture({ imageBase64: base64, ocrBlocks: [{ text: file.name, x: 0.08, y: 0.12, width: 0.84, height: 0.7 }] }, file.type || "image/jpeg");
     };
     reader.readAsDataURL(file);
   }
@@ -372,7 +399,7 @@ function OrdersPage() {
                     <Thumb src={order.productImageURL} title={displayTitle(order)} className="size-12 rounded-xl" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{displayTitle(order)}</span>
-                      <span className="block truncate text-sm text-muted-foreground">{recentLine(order)}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{recentLine(order, `${money.symbol}0.00`)}</span>
                     </span>
                     <ChevronRight className="size-4 text-[#b7b1a6]" />
                   </Link>
@@ -507,10 +534,10 @@ function islandStatus(order: OrderSummary): string {
   return [phaseLabel(order.phase, order.escalationKind), seller].filter(Boolean).join(" · ");
 }
 
-function recentLine(order: OrderSummary): string {
+function recentLine(order: OrderSummary, zero: string): string {
   const phase = phaseLabel(order.phase, order.escalationKind);
   const seller = order.vendorName && order.vendorName !== "PressBuy" ? ` · ${order.vendorName}` : "";
   const price = order.priceDisplay ? ` ${order.priceDisplay}` : "";
-  if (order.phase === "cancelled") return `Cancelled · ${order.priceDisplay || "A$0.00 charged"}`;
+  if (order.phase === "cancelled") return `Cancelled · ${order.priceDisplay || `${zero} charged`}`;
   return `${phase}${seller}${price}`.trim();
 }

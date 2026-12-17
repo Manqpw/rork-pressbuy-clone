@@ -16,11 +16,7 @@ struct PressBuyLiveActivity: Widget {
     let kind: String = "PressBuyLiveActivity"
 
     var body: some WidgetConfiguration {
-        configuration
-    }
-
-    private var configuration: ActivityConfiguration<PurchaseActivityAttributes> {
-        let base = ActivityConfiguration(for: PurchaseActivityAttributes.self) { context in
+        ActivityConfiguration(for: PurchaseActivityAttributes.self) { context in
             PurchaseLockScreenView(attributes: context.attributes, state: context.state)
         } dynamicIsland: { context in
             DynamicIsland {
@@ -28,7 +24,7 @@ struct PressBuyLiveActivity: Widget {
                     PurchaseIslandLeadingView(attributes: context.attributes, state: context.state)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    PurchaseIslandTrailingView(attributes: context.attributes, state: context.state)
+                    PurchaseIslandTrailingView(state: context.state)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     PurchaseIslandBottomView(attributes: context.attributes, state: context.state)
@@ -41,16 +37,7 @@ struct PressBuyLiveActivity: Widget {
                 PurchaseMinimalView(state: context.state)
             }
         }
-
-        // Apple Watch Smart Stack: offer this activity as a small supplemental
-        // activity so the watch face can surface it, and map the watch
-        // double-tap gesture onto the primary (cancel) action where the OS
-        // supports the hand gesture shortcut.
-        let withSupplemental = base.supplementalActivityFamilies([.small])
-        if #available(iOS 18.0, watchOS 11.0, *) {
-            return withSupplemental.handGestureShortcut(.primaryAction)
-        }
-        return withSupplemental
+        .supplementalActivityFamilies([.small])
     }
 }
 
@@ -209,9 +196,9 @@ private struct PurchaseCountdownView: View {
     let deadline: Date
     var windowSeconds: TimeInterval = 6
 
-    private var interval: Range<Date> {
+    private var interval: ClosedRange<Date> {
         let end = max(deadline, Date.now)
-        return max(end.addingTimeInterval(-windowSeconds), Date.now.addingTimeInterval(-windowSeconds))..<end
+        return max(end.addingTimeInterval(-windowSeconds), Date.now.addingTimeInterval(-windowSeconds))...end
     }
 
     var body: some View {
@@ -220,7 +207,7 @@ private struct PurchaseCountdownView: View {
                 .font(.system(size: 15, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
-            ProgressView(timerInterval: interval.lowerBound...interval.upperBound, countsDown: true)
+            ProgressView(timerInterval: interval, countsDown: true)
                 .tint(PressBuyPalette.vermilion)
                 .frame(maxWidth: 110)
         }
@@ -241,7 +228,7 @@ private struct PurchaseChainStatusView: View {
                     Text(label)
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
-                    Text(timerInterval: Date.now..<max(endsAt, Date.now), countsDown: true)
+                    Text(timerInterval: Date.now...max(endsAt, Date.now), countsDown: true)
                         .font(.system(size: 12, weight: .regular))
                         .monospacedDigit()
                         .foregroundStyle(.white.opacity(0.75))
@@ -413,7 +400,7 @@ private struct PurchaseLockScreenView: View {
             }
             Spacer(minLength: 0)
             if state.phase == .undoWindow, let deadline = state.undoDeadline {
-                Text(timerInterval: Date.now..<max(deadline, Date.now), countsDown: true)
+                Text(timerInterval: Date.now...max(deadline, Date.now), countsDown: true)
                     .font(.system(size: 17, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
@@ -462,7 +449,29 @@ private struct PurchaseCompactLeadingView: View {
 
 private struct PurchaseCompactTrailingView: View {
     let state: PurchaseContentState
+
+    var body: some View {
+        if #available(iOS 27.0, *) {
+            PurchaseCompactTrailingLimitedAwareView(state: state)
+        } else {
+            PurchaseCompactTrailingContentView(state: state, isLimitedInWidth: false)
+        }
+    }
+}
+
+@available(iOS 27.0, *)
+private struct PurchaseCompactTrailingLimitedAwareView: View {
+    let state: PurchaseContentState
     @Environment(\.isDynamicIslandLimitedInWidth) private var isLimitedInWidth
+
+    var body: some View {
+        PurchaseCompactTrailingContentView(state: state, isLimitedInWidth: isLimitedInWidth)
+    }
+}
+
+private struct PurchaseCompactTrailingContentView: View {
+    let state: PurchaseContentState
+    let isLimitedInWidth: Bool
 
     var body: some View {
         Group {
@@ -472,7 +481,7 @@ private struct PurchaseCompactTrailingView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
             } else if state.phase == .undoWindow, let deadline = state.undoDeadline {
-                Text(timerInterval: Date.now..<max(deadline, Date.now), countsDown: true)
+                Text(timerInterval: Date.now...max(deadline, Date.now), countsDown: true)
                     .font(.system(size: 14, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(.white)
@@ -534,7 +543,7 @@ private struct PurchaseIslandTrailingView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
             if state.phase == .undoWindow, let deadline = state.undoDeadline {
-                Text(timerInterval: Date.now..<max(deadline, Date.now), countsDown: true)
+                Text(timerInterval: Date.now...max(deadline, Date.now), countsDown: true)
                     .font(.system(size: 17, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(.white)

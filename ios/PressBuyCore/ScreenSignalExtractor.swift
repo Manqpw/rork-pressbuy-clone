@@ -89,7 +89,7 @@ public nonisolated enum ScreenSignalExtractor {
         let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
         try handler.perform([request])
         guard let observation = request.results?.first,
-              let salient = observation.salientObjects.first
+              let salient = observation.salientObjects?.first
         else { return nil }
         let box = salient.boundingBox
         return CGRect(
@@ -108,7 +108,7 @@ public nonisolated enum ScreenSignalExtractor {
 
     public static func detectVisibleURL(inText text: String) -> URL? {
         guard !text.isEmpty,
-              let detector = try? NSDataDetector(types: NSTextCheckingType.link.rawValue)
+              let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
         else { return nil }
         let range = NSRange(text.startIndex..., in: text)
         for match in detector.matches(in: text, options: [], range: range) {

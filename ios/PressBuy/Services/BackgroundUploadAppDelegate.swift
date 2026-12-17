@@ -44,7 +44,7 @@ final class BackgroundUploadAppDelegate: NSObject, UIApplicationDelegate {
         // Bounded wait: the system grants a limited background window, and
         // unfinished tasks survive suspension inside the daemon session.
         for _ in 0..<60 {
-            let tasks = await session.getAllTasks()
+            let tasks = await session.allTasks
             if tasks.isEmpty { break }
             try? await Task.sleep(for: .seconds(2))
         }

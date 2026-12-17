@@ -99,12 +99,12 @@ public nonisolated final class OrchestratorClient: Sendable {
     }
 
     func object<T: Decodable, B: Encodable>(_ type: T.Type, path: String, method: String, body: B, queryItems: [URLQueryItem] = []) async throws -> T {
-        let data = try authorizedData(path: path, method: method, bodyData: try encodedBody(body), queryItems: queryItems)
+        let data = try await authorizedData(path: path, method: method, bodyData: try encodedBody(body), queryItems: queryItems)
         return try decode(type, from: data)
     }
 
     func object<T: Decodable>(_ type: T.Type, path: String, method: String, queryItems: [URLQueryItem] = []) async throws -> T {
-        let data = try authorizedData(path: path, method: method, bodyData: nil, queryItems: queryItems)
+        let data = try await authorizedData(path: path, method: method, bodyData: nil, queryItems: queryItems)
         return try decode(type, from: data)
     }
 

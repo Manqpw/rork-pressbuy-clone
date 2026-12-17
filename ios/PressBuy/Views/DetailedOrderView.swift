@@ -83,7 +83,7 @@ struct DetailedOrderView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .navigationTitle(detail.map { "Order" } ?? "Order")
+        .navigationTitle("Order")
         .navigationBarTitleDisplayMode(.inline)
         .task { await runLiveLoop() }
         .pbErrorAlert($errorMessage)

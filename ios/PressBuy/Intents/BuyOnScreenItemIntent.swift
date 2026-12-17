@@ -13,7 +13,7 @@ struct BuyOnScreenItemIntent: AppIntent {
     static var authenticationPolicy: IntentAuthenticationPolicy? { .requiresAuthentication }
     static var openAppWhenRun: Bool { true }
 
-    static let parameterSummary: some ParameterSummary {
+    static var parameterSummary: some ParameterSummary {
         Summary("Buy on screen")
     }
 

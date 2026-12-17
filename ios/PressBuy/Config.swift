@@ -1,30 +1,40 @@
-// Config.swift - Generated when this project was exported from Rork.
+// Config.swift - Auto-generated at build time
+// Virtual read-only view of public environment variables available to Swift code.
 //
-// Rork fills in only its public URLs and IDs for this project: the Rork Auth URL, project ID, and the
-// toolkit and functions URLs. Every other value is empty, because Rork exports no credentials and
-// none of your environment variables.
+// Rork owns this file and rewrites it from the project's EXPO_PUBLIC_ and
+// RORK_PUBLIC_ envs on every build. Anything else added here is dropped and
+// the build fails with "type 'Config' has no member". Put the app's own
+// constants in their own file, such as AppConstants.swift. To add a key, run
+// `rork env set RORK_PUBLIC_<NAME>=<value> --client`.
 //
-// Rork Auth and push need EXPO_PUBLIC_RORK_APP_KEY. A Supabase backend connected in Rork needs
-// EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY. The Envs page in Rork does not show these
-// values. As a project editor, install the Rork CLI (https://rork.com/install), run `rork login`, and
-// print each one with:
-//   rork env get <NAME> --reveal --project 1wt54nvmaw3yekepo2753
-// Toolkit calls need EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY, which Rork never prints, so they do not work
-// in an app built outside Rork.
-//
-// This file is tracked in your repository: supply these values at build time from a file git does not
-// track, and never commit them.
+// The string literals below are INTENTIONALLY EMPTY: the real values are
+// injected at iOS build time. To find a value at agent-time, look up the env
+// name in the project's .env file or with `rork env`.
 
 import Foundation
 
 enum Config {
-    nonisolated static let EXPO_PUBLIC_PROJECT_ID = "1wt54nvmaw3yekepo2753"
+    nonisolated static let EXPO_PUBLIC_PROJECT_ID = ""
+    nonisolated static let EXPO_PUBLIC_RORK_API_BASE_URL = ""
     nonisolated static let EXPO_PUBLIC_RORK_APP_KEY = ""
-    nonisolated static let EXPO_PUBLIC_RORK_AUTH_URL = "https://api.rork.com"
+    nonisolated static let EXPO_PUBLIC_RORK_AUTH_URL = ""
+    nonisolated static let EXPO_PUBLIC_RORK_FUNCTIONS_URL = ""
+    nonisolated static let EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY = ""
+    nonisolated static let EXPO_PUBLIC_SUPABASE_ANON_KEY = ""
+    nonisolated static let EXPO_PUBLIC_SUPABASE_URL = ""
+    nonisolated static let EXPO_PUBLIC_TEAM_ID = ""
+    nonisolated static let EXPO_PUBLIC_TOOLKIT_URL = ""
 
     nonisolated static let allValues: [String: String] = [
         "EXPO_PUBLIC_PROJECT_ID": EXPO_PUBLIC_PROJECT_ID,
+        "EXPO_PUBLIC_RORK_API_BASE_URL": EXPO_PUBLIC_RORK_API_BASE_URL,
         "EXPO_PUBLIC_RORK_APP_KEY": EXPO_PUBLIC_RORK_APP_KEY,
         "EXPO_PUBLIC_RORK_AUTH_URL": EXPO_PUBLIC_RORK_AUTH_URL,
+        "EXPO_PUBLIC_RORK_FUNCTIONS_URL": EXPO_PUBLIC_RORK_FUNCTIONS_URL,
+        "EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY": EXPO_PUBLIC_RORK_TOOLKIT_SECRET_KEY,
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": EXPO_PUBLIC_SUPABASE_ANON_KEY,
+        "EXPO_PUBLIC_SUPABASE_URL": EXPO_PUBLIC_SUPABASE_URL,
+        "EXPO_PUBLIC_TEAM_ID": EXPO_PUBLIC_TEAM_ID,
+        "EXPO_PUBLIC_TOOLKIT_URL": EXPO_PUBLIC_TOOLKIT_URL,
     ]
 }

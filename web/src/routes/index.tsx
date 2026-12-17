@@ -110,9 +110,10 @@ function OrdersPage() {
       setProfile(nextProfile);
     } catch (err) {
       if (gen !== loadGen.current) return;
-      const message = err instanceof Error ? err.message : "Your defaults could not be loaded.";
-      if (!ordersOk) setError(message);
-      else setError(message);
+      // Profile failure must not clear a successful orders load.
+      if (!ordersOk) {
+        setError(err instanceof Error ? err.message : "Your defaults could not be loaded.");
+      }
     } finally {
       if (gen === loadGen.current) setLoadingOrders(false);
     }
@@ -399,7 +400,7 @@ function OrdersPage() {
                     <Thumb src={order.productImageURL} title={displayTitle(order)} className="size-12 rounded-xl" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{displayTitle(order)}</span>
-                      <span className="block truncate text-sm text-muted-foreground">{recentLine(order, `${money.symbol}0.00`)}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{recentLine(order)}</span>
                     </span>
                     <ChevronRight className="size-4 text-[#b7b1a6]" />
                   </Link>
@@ -534,10 +535,10 @@ function islandStatus(order: OrderSummary): string {
   return [phaseLabel(order.phase, order.escalationKind), seller].filter(Boolean).join(" · ");
 }
 
-function recentLine(order: OrderSummary, zero: string): string {
+function recentLine(order: OrderSummary): string {
   const phase = phaseLabel(order.phase, order.escalationKind);
   const seller = order.vendorName && order.vendorName !== "PressBuy" ? ` · ${order.vendorName}` : "";
   const price = order.priceDisplay ? ` ${order.priceDisplay}` : "";
-  if (order.phase === "cancelled") return `Cancelled · ${order.priceDisplay || `${zero} charged`}`;
+  if (order.phase === "cancelled") return "Cancelled · nothing charged";
   return `${phase}${seller}${price}`.trim();
 }

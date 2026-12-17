@@ -44,7 +44,7 @@ export class SearchApiLensProvider implements VisualSearchProvider {
       .map((m) => (m !== null && m.currency === null ? { ...m, currency: marketCurrency(request.market) } : m))
       .filter((m) => m !== null);
     // Unwrap /goto tokens via the zero-credit google_resolve engine when present.
-    const resolved: VisualSearchResult["matches"] = [];
+    const resolved: Array<(typeof matches)[number]> = [];
     for (let i = 0; i < matches.length; i += 1) {
       const match = matches[i];
       if (!match) continue;

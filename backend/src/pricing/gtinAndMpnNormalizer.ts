@@ -138,7 +138,7 @@ function normalizeCountry(country: string): string {
 
 export function electricalWarnings(
   originCountry: string,
-  destMarket: Market,
+  destMarket: Market | string,
   taxCategory: TaxCategory,
 ): string[] {
   if (taxCategory !== "appliance_mains") {

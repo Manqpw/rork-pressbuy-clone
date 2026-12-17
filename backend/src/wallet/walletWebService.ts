@@ -95,7 +95,7 @@ export interface ListUpdatedOrdersParams {
 export function parseOrdersModifiedSince(value: string | number | null | undefined): number {
   if (value === null || value === undefined) return 0;
   if (typeof value === "number" && Number.isFinite(value)) return Math.trunc(value);
-  const trimmed = value.trim();
+  const trimmed = String(value).trim();
   if (/^\d+$/.test(trimmed)) return Number(trimmed);
   const parsed = Date.parse(trimmed);
   return Number.isNaN(parsed) ? 0 : Math.floor(parsed / 1000);

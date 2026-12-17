@@ -422,12 +422,15 @@ export class Orchestrator {
       };
     });
     const selectedWire = wire.find((offer) => offer.id === selectedId) ?? wire[0];
+    let offersToStore = stored;
     if (selectedWire) {
       const minted = await this.registry.mintDeeplink(selectedWire.canonicalCheckoutUrl, market, selectedWire.affiliateOutboundUrl);
-      const row = stored.find((offer) => offer.offerID === `${runID}:${selectedWire.id}`);
-      if (row) row.affiliateOutboundUrl = minted;
+      const selectedOfferID = `${runID}:${selectedWire.id}`;
+      offersToStore = stored.map((offer) =>
+        offer.offerID === selectedOfferID ? { ...offer, affiliateOutboundUrl: minted } : offer,
+      );
     }
-    await this.store.replaceOffers(userID, runID, stored);
+    await this.store.replaceOffers(userID, runID, offersToStore);
     await this.store.setVariationAxes(userID, runID, [
       { axisId: "size", label: "Size", options: ["S", "M", "L"], selectedOption: profile.defaultSizes["top"] ?? "M", sortOrder: 0 },
       { axisId: "colour", label: "Colour", options: ["Black", "White", "Natural"], selectedOption: "Black", sortOrder: 1 },

@@ -46,3 +46,12 @@ export {
   rankOffers,
   toVendorPriceOffers,
 } from "./offerRanker";
+export type {
+  CurrencyCode,
+  FxTable,
+  Market,
+  PricingContext,
+  RankingContext,
+  RawVendorOffer,
+  TaxCategory,
+} from "../types/contracts";

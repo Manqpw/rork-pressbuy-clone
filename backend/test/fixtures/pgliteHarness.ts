@@ -6,6 +6,7 @@
  */
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { pgliteExecutor } from "../../src/store/executors";
 import type { SqlExecutor } from "../../src/types/ports";
 
@@ -16,8 +17,7 @@ export interface PgliteHarness {
 }
 
 async function migrationSql(name: string): Promise<string> {
-  const url = new URL(`../../migrations/${name}`, import.meta.url);
-  return readFile(url, "utf8");
+  return readFile(join(import.meta.dir, "../../migrations", name), "utf8");
 }
 
 export async function createPgliteHarness(): Promise<PgliteHarness> {

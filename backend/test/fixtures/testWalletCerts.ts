@@ -15,13 +15,13 @@ function pemFromArrayBuffer(label: string, buffer: ArrayBuffer): string {
 }
 
 async function rsaKeyPair(): Promise<{ keyPem: string; publicKey: forge.pki.PublicKey }> {
-  const pair = await crypto.subtle.generateKey(
+  const pair = (await crypto.subtle.generateKey(
     { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
     true,
     ["sign", "verify"],
-  );
-  const pkcs8 = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
-  const spki = await crypto.subtle.exportKey("spki", pair.publicKey);
+  )) as CryptoKeyPair;
+  const pkcs8 = (await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer;
+  const spki = (await crypto.subtle.exportKey("spki", pair.publicKey)) as ArrayBuffer;
   const publicKey = forge.pki.publicKeyFromPem(pemFromArrayBuffer("PUBLIC KEY", spki));
   return { keyPem: pemFromArrayBuffer("PRIVATE KEY", pkcs8), publicKey };
 }
@@ -30,7 +30,7 @@ function makeCert(params: {
   subjectCN: string;
   issuerCN: string;
   subjectPublicKey: forge.pki.PublicKey;
-  issuerKey: forge.pki.PrivateKey;
+  issuerKey: forge.pki.rsa.PrivateKey;
   isCA: boolean;
   serialHex: string;
 }): string {
@@ -56,15 +56,14 @@ function makeCert(params: {
 export async function generateTestWalletCerts(): Promise<TestWalletCerts> {
   const wwdr = await rsaKeyPair();
   const leaf = await rsaKeyPair();
-  const wwdrKey = forge.pki.privateKeyFromPem(wwdr.keyPem);
-  const leafKey = forge.pki.privateKeyFromPem(leaf.keyPem);
+  const wwdrKey = forge.pki.privateKeyFromPem(wwdr.keyPem) as forge.pki.rsa.PrivateKey;
   const wwdrCertPem = makeCert({ subjectCN: "Test WWDR CA", issuerCN: "Test WWDR CA", subjectPublicKey: wwdr.publicKey, issuerKey: wwdrKey, isCA: true, serialHex: "01" });
   const certPem = makeCert({ subjectCN: "order.com.pressbuy.purchase", issuerCN: "Test WWDR CA", subjectPublicKey: leaf.publicKey, issuerKey: wwdrKey, isCA: false, serialHex: "02" });
   return { certPem, keyPem: leaf.keyPem, wwdrCertPem, wwdrKeyPem: wwdr.keyPem };
 }
 
 export async function generateTestApnsKeyP8(): Promise<string> {
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-  const pkcs8 = await crypto.subtle.exportKey("pkcs8", pair.privateKey);
+  const pair = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"])) as CryptoKeyPair;
+  const pkcs8 = (await crypto.subtle.exportKey("pkcs8", pair.privateKey)) as ArrayBuffer;
   return pemFromArrayBuffer("PRIVATE KEY", pkcs8);
 }

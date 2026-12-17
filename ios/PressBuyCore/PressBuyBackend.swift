@@ -8,7 +8,8 @@ public nonisolated enum PressBuyBackend {
             return override
         }
         #if DEBUG
-        return URL(string: "https://1wt54nvmaw3yekepo2753-backend.rork.live")!
+        // Share Extension and Debug builds talk to the local API from `bun run dev`.
+        return URL(string: "http://127.0.0.1:43188")!
         #else
         return URL(string: "https://pressbuy-clone.rork.app")!
         #endif
@@ -19,7 +20,7 @@ public nonisolated enum PressBuyBackend {
             return override
         }
         #if DEBUG
-        return URL(string: "https://1wt54nvmaw3yekepo2753-web.rork.live")!
+        return URL(string: "http://127.0.0.1:43187")!
         #else
         return URL(string: "https://pressbuy-clone-8c74f5.rork.app")!
         #endif

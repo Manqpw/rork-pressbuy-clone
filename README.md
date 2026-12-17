@@ -12,6 +12,8 @@ It contains three apps:
 
 Dry-run checkout is the default. It never contacts a merchant. Provider options stay wired when their keys are absent and answer as labelled offline stand-ins. Adding a key makes that option live.
 
+Local auth for the API is on when `PRESSBUY_LOCAL_AUTH=1` (the local server sets this by default). Capture requests accept `ocrBlocks`; the SKU resolver keeps barcodes with the item they belong to.
+
 ## Run locally
 
 Install [Bun](https://bun.sh).
@@ -34,7 +36,7 @@ bun install
 bun run dev -- --host 127.0.0.1 --port 43187
 ```
 
-Open `http://127.0.0.1:43187` and choose **Continue locally**. Orders, Bake-Off, Setup, and Pay all use the local API.
+Open `http://127.0.0.1:43187` and choose **Continue locally**. The floating **Orders**, **Bake-Off**, and **Setup** tabs, the cream UI, and Pay all use the local API. Multi-item captures open the **WHICH ONE?** sheet with a full-width screenshot that keeps the original image type.
 
 ## Backend tests
 
@@ -42,6 +44,8 @@ Open `http://127.0.0.1:43187` and choose **Continue locally**. Orders, Bake-Off,
 cd backend
 bun test
 ```
+
+The end-to-end flow test allows up to 20 seconds so a slow local PGlite start does not flake.
 
 ## Keys
 
@@ -53,4 +57,4 @@ Apple and Google sign-in use Rork Auth when `EXPO_PUBLIC_RORK_APP_KEY` is set. L
 
 ## iOS
 
-Open `ios/PressBuy.xcodeproj` in Xcode. Debug builds use the hosted Rork backend unless `PRESSBUY_LOCAL_API_URL` is set. `PRESSBUY_LOCAL_PAY_URL` overrides the pay site the same way.
+Open `ios/PressBuy.xcodeproj` in Xcode. The Share Extension and Debug builds use `http://127.0.0.1:43188` (and pay at `http://127.0.0.1:43187`) unless you override them with `PRESSBUY_LOCAL_API_URL` / `PRESSBUY_LOCAL_PAY_URL`. Release builds keep the hosted PressBuy hosts.

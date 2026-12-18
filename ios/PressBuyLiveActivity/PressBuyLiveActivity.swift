@@ -249,6 +249,7 @@ private struct PurchaseCancelButton: View {
         }
         .buttonStyle(.bordered)
         .tint(.white)
+        .handGestureShortcut(.primaryAction)
     }
 }
 
